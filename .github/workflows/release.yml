@@ -1,0 +1,165 @@
+name: Release aprobada — Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag nuevo, por ejemplo v1.1.0'
+        required: true
+        type: string
+      version_code:
+        description: 'versionCode entero, mayor que el publicado'
+        required: true
+        type: string
+      version_name:
+        description: 'versionName, por ejemplo 1.1.0'
+        required: true
+        type: string
+      release_notes:
+        description: 'Novedades visibles para ambas aplicaciones'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag }}
+  VERSION_CODE: ${{ inputs.version_code }}
+  VERSION_NAME: ${{ inputs.version_name }}
+
+jobs:
+  client:
+    name: Release Cliente
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Instalar SDK Android requerido
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar configuración Firebase y firma
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.CLIENT_GOOGLE_SERVICES_JSON_B64 }}
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.CLIENT_MAPS_API_KEY }}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON_B64" && test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD"
+          printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > app/google-services.json
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release-upload.jks
+          printf 'MAPS_API_KEY=%s\n' "$MAPS_API_KEY" > app/.env
+      - name: Ejecutar tests y generar APK Cliente
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/release-upload.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" --no-daemon --stacktrace
+          mkdir -p release/client
+          cp app/build/outputs/apk/release/app-release.apk release/client/MAURI-BARBER-CLIENTE.apk
+          sha256sum release/client/MAURI-BARBER-CLIENTE.apk > release/client/MAURI-BARBER-CLIENTE.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-client
+          path: release/client
+          if-no-files-found: error
+          retention-days: 7
+
+  pro:
+    name: Release PRO
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Instalar SDK Android requerido
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar configuración Firebase y firma
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.PRO_GOOGLE_SERVICES_JSON_B64 }}
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          MAPS_API_KEY: ${{ secrets.PRO_MAPS_API_KEY }}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON_B64" && test -n "$KEYSTORE_B64"
+          printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > pro/google-services.json
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > release-upload.jks
+          printf 'MAPS_API_KEY=%s\n' "$MAPS_API_KEY" > pro/.env
+      - name: Ejecutar tests y generar APK PRO
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/release-upload.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew :pro:testDebugUnitTest :pro:assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" --no-daemon --stacktrace
+          mkdir -p release/pro
+          cp pro/build/outputs/apk/release/pro-release.apk release/pro/MAURI-BARBER-PRO.apk
+          sha256sum release/pro/MAURI-BARBER-PRO.apk > release/pro/MAURI-BARBER-PRO.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-pro
+          path: release/pro
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publicar GitHub Release aprobada
+    needs: [client, pro]
+    runs-on: ubuntu-latest
+    environment: release-approved
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: Crear Release y manifiestos separados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          tag = os.environ['TAG']
+          code = int(os.environ['VERSION_CODE'])
+          name = os.environ['VERSION_NAME']
+          notes = os.environ['RELEASE_NOTES']
+          root = Path('release')
+          for app, package, apk in [
+              ('cliente', 'com.mauridev.mauribarber.cliente', 'MAURI-BARBER-CLIENTE.apk'),
+              ('pro', 'com.mauridev.mauribarberpro', 'MAURI-BARBER-PRO.apk')]:
+              path = next(root.rglob(apk))
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              manifest = {
+                  'packageName': package,
+                  'versionCode': code,
+                  'versionName': name,
+                  'releaseNotes': notes,
+                  'apkUrl': f'https://github.com/ELMAURI87/MAURI-BARBER-/releases/latest/download/{apk}',
+                  'sha256': digest,
+              }
+              (root / f'{app}-update.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+          PY
+          gh release create "$TAG" \
+            release/client/MAURI-BARBER-CLIENTE.apk release/client/MAURI-BARBER-CLIENTE.apk.sha256 \
+            release/pro/MAURI-BARBER-PRO.apk release/pro/MAURI-BARBER-PRO.apk.sha256 \
+            --title "MAURI BARBER $VERSION_NAME" --notes "$RELEASE_NOTES"
+          gh release upload "$TAG" release/cliente-update.json release/pro-update.json --clobber
+      - name: Comprobar assets publicados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" --json tagName,isDraft,assets

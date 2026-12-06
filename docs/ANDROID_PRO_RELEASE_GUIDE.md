@@ -37,3 +37,7 @@ npm --prefix functions test
 - **Recuperación de red y desconexión:** activar modo avión 20 s (debe mostrar `Reconectando...` sin expulsar al barbero) y mantener desconexión > 120 s (debe expirar heartbeat y limpiar visibilidad).
 - **Aceptación simultánea desde dos barberos:** pulsar `ACEPTAR` al mismo tiempo desde dos cuentas; la transacción atómica `acceptBooking` asigna exactamente a un barbero y devuelve error controlado al segundo.
 - **Sincronización con APK Cliente:** avanzar los 5 estados (`Aceptada` → `En camino` → `He llegado` → `Servicio iniciado` → `Servicio finalizado`) y verificar la actualización en vivo en `:app`.
+
+## CI/CD y actualización fuera de Play
+
+El flujo aprobado de GitHub Actions y el procedimiento del actualizador están documentados en [`GITHUB_ACTIONS_RELEASE_GUIDE.md`](GITHUB_ACTIONS_RELEASE_GUIDE.md). PRO consulta únicamente `pro-update.json`, valida su `packageName` y SHA-256 y abre el instalador oficial de Android después de una confirmación expresa. Este flujo todavía requiere prueba en dispositivo real antes de declararse certificado.

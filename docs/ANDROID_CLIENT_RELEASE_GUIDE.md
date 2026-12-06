@@ -65,3 +65,7 @@ gradle :app:bundleRelease
 - Añadir las huellas **SHA-1** y **SHA-256** del certificado de Google Play App Signing en Firebase Console (`com.mauridev.mauribarber.cliente`) y en la restricción de `MAPS_API_KEY`.
 - Verificar que la clave de Stripe en `STRIPE_PUBLISHABLE_KEY` sea `pk_live_...` y que el webhook `handleStripeWebhook` esté configurado en modo live con verificación de firma.
 - Confirmar que el formulario de Seguridad de datos (Data Safety) en Play Console declara: nombre, teléfono, dirección de servicio, ubicación aproximada/precisa **solo durante el uso**, y la eliminación de cuenta in-app (`Perfil → Eliminar mi cuenta`, `deleteUserAccount`).
+
+## CI/CD y actualización fuera de Play
+
+El flujo aprobado de GitHub Actions y el procedimiento del actualizador están documentados en [`GITHUB_ACTIONS_RELEASE_GUIDE.md`](GITHUB_ACTIONS_RELEASE_GUIDE.md). El Cliente consulta únicamente `cliente-update.json`, valida su `packageName` y SHA-256 y abre el instalador oficial de Android después de una confirmación expresa. Este flujo todavía requiere prueba en dispositivo real antes de declararse certificado.

@@ -15,6 +15,8 @@
 
     <!-- High-priority Incoming Booking Offer Alerts & Persistent Tracking Notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sólo abre el instalador oficial tras confirmación explícita del usuario. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Explicit queries for launching Google Maps navigation & Stripe hosted onboarding -->
     <queries>
@@ -73,5 +75,15 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_file_paths" />
+        </provider>
     </application>
 </manifest>

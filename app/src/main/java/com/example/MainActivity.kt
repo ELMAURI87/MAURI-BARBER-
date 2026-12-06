@@ -72,6 +72,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.core.firebase.MauriBarberBackendClient
 import com.example.core.firebase.MauriBarberMessagingService
+import com.example.core.update.ClientUpdatePrompt
 import com.example.core.firebase.MauriBarberRepository
 import com.example.core.firebase.RealtimeLocationRepository
 import com.example.core.firebase.authStateFlow
@@ -156,10 +157,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MauriBarberTheme {
-                MauriBarberRootApp(
-                    pendingBookingDeepLink = deepLinkBookingId.value,
-                    onConsumeDeepLink = { deepLinkBookingId.value = null }
-                )
+                Box {
+                    MauriBarberRootApp(
+                        pendingBookingDeepLink = deepLinkBookingId.value,
+                        onConsumeDeepLink = { deepLinkBookingId.value = null }
+                    )
+                    ClientUpdatePrompt()
+                }
             }
         }
     }

@@ -60,6 +60,7 @@ import com.mauridev.mauribarberpro.ui.theme.ProGold
 import com.mauridev.mauribarberpro.ui.theme.ProObsidian
 import com.mauridev.mauribarberpro.ui.theme.ProSurfaceDark
 import com.mauridev.mauribarberpro.ui.viewmodel.ProAppViewModel
+import com.mauridev.mauribarberpro.update.ProUpdatePrompt
 
 class ProMainActivity : ComponentActivity() {
 
@@ -72,7 +73,10 @@ class ProMainActivity : ComponentActivity() {
 
         setContent {
             MauriBarberProTheme {
-                ProAppRoot(viewModel = viewModel)
+                Box {
+                    ProAppRoot(viewModel = viewModel)
+                    ProUpdatePrompt()
+                }
             }
         }
     }

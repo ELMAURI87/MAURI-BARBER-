@@ -1,0 +1,77 @@
+name: ADMIN — Hosting autorizado
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FIREBASE_PROJECT_ID: gen-lang-client-0081282146
+
+jobs:
+  validate-and-deploy:
+    name: Validar y desplegar ADMIN
+    runs-on: ubuntu-latest
+    environment: firebase-production
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            admin/package-lock.json
+            functions/package-lock.json
+      - name: Instalar y validar ADMIN
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Validar Functions sin desplegar
+        working-directory: functions
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Crear credencial temporal de Firebase
+        working-directory: .
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
+      - name: Desplegar únicamente Firebase Hosting ADMIN
+        working-directory: .
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          VITE_FIREBASE_API_KEY: ${{ secrets.ADMIN_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: gen-lang-client-0081282146.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: gen-lang-client-0081282146
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.ADMIN_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.ADMIN_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.ADMIN_FIREBASE_APP_ID }}
+          VITE_FIRESTORE_DATABASE_ID: ai-studio-android-mauribar-f5fcfae2-1f5f-417e-ba6f-ca74b78e1910
+          VITE_FIREBASE_DATABASE_URL: https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app
+          VITE_FIREBASE_FUNCTIONS_REGION: europe-west1
+          VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets.ADMIN_RECAPTCHA_ENTERPRISE_SITE_KEY }}
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.ADMIN_MAPS_API_KEY }}
+        run: |
+          rm -rf admin/dist
+          printf '%s\n' \
+            "VITE_FIREBASE_API_KEY=$VITE_FIREBASE_API_KEY" \
+            "VITE_FIREBASE_AUTH_DOMAIN=$VITE_FIREBASE_AUTH_DOMAIN" \
+            "VITE_FIREBASE_PROJECT_ID=$VITE_FIREBASE_PROJECT_ID" \
+            "VITE_FIREBASE_STORAGE_BUCKET=$VITE_FIREBASE_STORAGE_BUCKET" \
+            "VITE_FIREBASE_MESSAGING_SENDER_ID=$VITE_FIREBASE_MESSAGING_SENDER_ID" \
+            "VITE_FIREBASE_APP_ID=$VITE_FIREBASE_APP_ID" \
+            "VITE_FIRESTORE_DATABASE_ID=$VITE_FIRESTORE_DATABASE_ID" \
+            "VITE_FIREBASE_DATABASE_URL=$VITE_FIREBASE_DATABASE_URL" \
+            "VITE_FIREBASE_FUNCTIONS_REGION=$VITE_FIREBASE_FUNCTIONS_REGION" \
+            "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=$VITE_RECAPTCHA_ENTERPRISE_SITE_KEY" \
+            "VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY" > admin/.env.production
+          npm --prefix admin run build
+          npx --yes firebase-tools deploy --only hosting --project "$FIREBASE_PROJECT_ID" --non-interactive
