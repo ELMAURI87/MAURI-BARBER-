@@ -250,8 +250,10 @@ fun BookingFlowScreen(
             MauriBarberDomainLogic.isWithinSpainBounds(pinLat, pinLng)
     }
 
+    val scheduledTimeValid = immediate ||
+        scheduledCalendar.timeInMillis >= System.currentTimeMillis() + 5 * 60_000L
     val isSubmitting = uiState.local.busyAction == "create_booking"
-    val canConfirm = selectedServices.isNotEmpty() && addressValid && !isSubmitting
+    val canConfirm = selectedServices.isNotEmpty() && addressValid && scheduledTimeValid && !isSubmitting
 
     Column(
         modifier = Modifier
@@ -419,8 +421,15 @@ fun BookingFlowScreen(
                     Text(
                         text = "Hora seleccionada: $scheduledLabelEs",
                         style = MaterialTheme.typography.bodySmall,
-                        color = CopperHighlight
+                        color = if (scheduledTimeValid) CopperHighlight else MaterialTheme.colorScheme.error
                     )
+                    if (!scheduledTimeValid) {
+                        Text(
+                            text = "Selecciona una fecha y hora futura (al menos 5 min de antelación).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
 
                 // Step 4: Address (HOME) or Shop selector (SHOP)

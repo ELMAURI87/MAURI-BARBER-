@@ -858,9 +858,9 @@ fun ProLegalScreen(onBack: () -> Unit) {
                             "Antes de aceptar una solicitud solo se muestra el barrio o zona aproximada. La dirección exacta únicamente es accesible tras aceptar la reserva y se revoca automáticamente al finalizar el servicio.",
                             style = MaterialTheme.typography.bodyLarge
                         )
-                        Text("Pagos y Stripe Connect", style = MaterialTheme.typography.titleMedium, color = ProGold)
+                        Text("Pagos en efectivo y comisiones", style = MaterialTheme.typography.titleMedium, color = ProGold)
                         Text(
-                            "La verificación KYC y los datos bancarios de liquidación en EUR se gestionan íntegramente a través de los flujos seguros alojados por Stripe Connect.",
+                            "Todos los servicios operan en modalidad de cobro directo en efectivo (EUR) al finalizar el corte, registrando automáticamente tu neto y la comisión de plataforma sin recopilar credenciales bancarias.",
                             style = MaterialTheme.typography.bodyLarge
                         )
                     }

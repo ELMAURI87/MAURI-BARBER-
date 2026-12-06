@@ -172,5 +172,39 @@ const domainLogic_1 = require("../src/utils/domainLogic");
         strict_1.default.equal((0, domainLogic_1.hasScheduleConflict)(nowMs, 30, [blockedSlot]), true);
         strict_1.default.equal((0, domainLogic_1.hasScheduleConflict)(nowMs + 120 * 60_000, 30, [blockedSlot]), false);
     });
+    (0, node_test_1.it)("allows future scheduled bookings for an active barber when there is no schedule overlap", () => {
+        const busyRightNow = makeBarber({
+            barberId: "b_active_now",
+            lat: 40.417,
+            lng: -3.704,
+            activeBookingId: "bk_current",
+        });
+        const currentSlot = {
+            bookingId: "bk_current",
+            status: "in_service",
+            scheduledAtMs: nowMs - 10 * 60_000,
+            estimatedDurationMinutes: 45,
+        };
+        // Immediate request: excluded due to activeBookingId
+        const immediateRanked = (0, domainLogic_1.filterAndRankBarbers)([{ location: busyRightNow, existingBookings: [currentSlot] }], {
+            lat: 40.4168,
+            lng: -3.7038,
+            serviceIds: ["svc_fade"],
+            serviceMode: "HOME",
+            scheduledAtMs: nowMs,
+            estimatedDurationMinutes: 30,
+        }, nowMs, 120);
+        strict_1.default.equal(immediateRanked.length, 0);
+        // Future scheduled request (+4 hours): eligible because it is outside the immediate window and has no overlap
+        const futureRanked = (0, domainLogic_1.filterAndRankBarbers)([{ location: busyRightNow, existingBookings: [currentSlot] }], {
+            lat: 40.4168,
+            lng: -3.7038,
+            serviceIds: ["svc_fade"],
+            serviceMode: "HOME",
+            scheduledAtMs: nowMs + 4 * 3600_000,
+            estimatedDurationMinutes: 30,
+        }, nowMs, 120);
+        strict_1.default.deepEqual(futureRanked.map((r) => r.barberId), ["b_active_now"]);
+    });
 });
 //# sourceMappingURL=domainLogic.test.js.map

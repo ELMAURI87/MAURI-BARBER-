@@ -17,7 +17,7 @@ Antes de desplegar el backend a producción y comenzar la Fase 2 (App Android Cl
 ## Servicios que Requieren Activación Manual, Facturación o Credenciales Externas
 
 ### 1. Facturación de Google Cloud — Plan Blaze (OBLIGATORIO)
-- **Por qué es necesario:** Cloud Functions de 2.ª generación, Cloud Scheduler (`scheduledCleanupStaleData`), Firebase Secret Manager y las llamadas salientes a APIs externas (Stripe y Google Routes) requieren el plan de pago por uso **Blaze**.
+- **Por qué es necesario:** Cloud Functions de 2.ª generación, Cloud Scheduler (`scheduledCleanupStaleData`), Firebase Secret Manager y las llamadas salientes a **Google Routes API** requieren el plan de pago por uso **Blaze**.
 - **Acción:** En Firebase Console → *Usage and billing* → actualizar a **Blaze** y configurar alertas de presupuesto.
 
 ### 2. Firebase Realtime Database (Activación manual)
@@ -61,31 +61,15 @@ Antes de desplegar el backend a producción y comenzar la Fase 2 (App Android Cl
      firebase functions:secrets:set GOOGLE_ROUTES_API_KEY
      ```
 
-### 8. Stripe Connect Express — España (Credenciales externas)
-- **Por qué es necesario:** Cobros con tarjeta, comisiones de plataforma, reembolsos y transferencias a barberos en España (`ES`, `EUR`).
-- **Acción:**
-  1. Crear cuenta Stripe y activar **Stripe Connect** (tipo de cuentas conectadas: **Express**, país **España**).
-  2. Guardar la clave secreta de Stripe en Firebase Secret Manager:
-     ```bash
-     firebase functions:secrets:set STRIPE_SECRET_KEY
-     ```
-  3. Desplegar Cloud Functions para obtener la URL pública de `handleStripeWebhook`.
-  4. En Stripe Dashboard → *Developers → Webhooks*, crear un endpoint apuntando a la URL de `handleStripeWebhook` escuchando:
-     - `payment_intent.succeeded`
-     - `payment_intent.payment_failed`
-     - `charge.refunded`
-     - `account.updated`
-  5. Guardar el signing secret (`whsec_...`) en Secret Manager:
-     ```bash
-     firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
-     ```
+### 8. Pagos en Efectivo (Configuración por Defecto — Sin Stripe)
+- **Estado actual:** La plataforma está configurada en **modo solo efectivo (`CASH`)**. El script `deploy-mauribarber.sh` configura automáticamente `STRIPE_SECRET_KEY=DISABLED` y `STRIPE_WEBHOOK_SECRET=DISABLED` para que no necesites cuenta de Stripe, tarjetas de prueba ni webhooks para salir a producción.
+- *(Opcional futuro)*: Si más adelante decides habilitar cobros con tarjeta, solo tendrás que sustituir ambos secretos en Firebase Secret Manager por tus claves reales de Stripe y configurar el webhook hacia `handleStripeWebhook`.
 
-### 9. Comandos Finales de Despliegue del Backend
+### 9. Comandos Finales de Despliegue del Backend y Sedes
 ```bash
-# 1. Desplegar índices compuestos de Firestore, reglas RTDB, Storage y Cloud Functions v2
-firebase deploy --only firestore:indexes,database,storage,functions
+# 1. Desplegar con el script automatizado en Cloud Shell:
+bash deploy-mauribarber.sh
 
-# 2. Inicializar documento settings/global (desde Admin Panel o Admin SDK)
-# Campos recomendados: platformCommissionBps=1500, homeServiceFeeCents=500,
-# offerTimeoutSeconds=45, maxDispatchAttempts=5, staleLocationMaxAgeSeconds=120, defaultCurrency="EUR"
+# 2. Inicializar documento settings/global y establecimientos desde el Panel Admin (Ajustes)
+# o mediante las callables adminUpdatePlatformSettings / adminUpsertShop
 ```

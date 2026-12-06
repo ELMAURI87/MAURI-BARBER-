@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { geohashForLocation } from "geofire-common";
 import { z } from "zod";
 import {
   APP_CHECK_ENFORCED,
@@ -12,6 +13,7 @@ import {
   STRIPE_SECRET_KEY,
 } from "../config/firebase";
 import { BookingStatus, StatusHistoryEntry } from "../types/domain";
+import { isValidSpanishPostalCode, isWithinSpainBounds } from "../utils/domainLogic";
 import {
   assertNotRateLimited,
   requireAuth,
@@ -104,6 +106,23 @@ const adminUpdateSupportTicketSchema = z.object({
   assignedTo: z.string().max(120).optional().nullable(),
   issueSubtype: z.string().max(80).optional().nullable(),
   adminNotes: z.string().max(2000).optional().nullable(),
+});
+
+const adminUpsertShopSchema = z.object({
+  shopId: z
+    .string()
+    .min(2)
+    .max(64)
+    .regex(/^[a-zA-Z0-9_-]+$/),
+  ownerBarberId: z.string().max(128).optional().nullable(),
+  name: z.string().min(2).max(100),
+  address: z.string().min(5).max(200),
+  city: z.string().min(2).max(80),
+  postalCode: z.string().refine(isValidSpanishPostalCode, "Código postal español inválido"),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  active: z.boolean(),
+  verified: z.boolean(),
 });
 
 /**
@@ -687,3 +706,64 @@ export const adminGetStripeConnectSummary = onCall(
     return { accounts: summaries };
   }
 );
+
+/**
+ * Creates or updates a physical barber shop (`shops/{shopId}`) with Spain bounds validation
+ * and audit logging.
+ */
+export const adminUpsertShop = onCall(
+  { region: REGION, enforceAppCheck: APP_CHECK_ENFORCED },
+  async (request) => {
+    const actor = await requireAuth(request, ["ADMIN"]);
+    await assertNotRateLimited(actor.uid, "adminUpsertShop", 30, 60);
+
+    const parsed = adminUpsertShopSchema.safeParse(request.data);
+    if (!parsed.success) {
+      throw new HttpsError("invalid-argument", parsed.error.message);
+    }
+
+    const { shopId, ownerBarberId, latitude, longitude, ...fields } = parsed.data;
+    if (!isWithinSpainBounds(latitude, longitude)) {
+      throw new HttpsError(
+        "failed-precondition",
+        "Las coordenadas del establecimiento deben encontrarse dentro de España."
+      );
+    }
+
+    const shopRef = db.collection("shops").doc(shopId);
+    const existing = await shopRef.get();
+    const geohash = geohashForLocation([latitude, longitude]);
+
+    await shopRef.set(
+      {
+        ...fields,
+        ownerBarberId: ownerBarberId?.trim() || actor.uid,
+        latitude,
+        longitude,
+        geohash,
+        createdAt: existing.exists
+          ? existing.data()?.createdAt ?? FieldValue.serverTimestamp()
+          : FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    await writeAuditLog({
+      actorId: actor.uid,
+      actorRole: "ADMIN",
+      action: existing.exists ? "SHOP_UPDATED" : "SHOP_CREATED",
+      resourceType: "shop",
+      resourceId: shopId,
+      metadata: {
+        name: fields.name,
+        city: fields.city,
+        active: fields.active,
+        verified: fields.verified,
+      },
+    });
+
+    return { shopId, active: fields.active, verified: fields.verified };
+  }
+);
+

@@ -15,10 +15,12 @@ import {
   dispatchBookingToNextCandidate,
   searchNearbyEligibleBarbers,
 } from "../services/dispatchService";
-import { BookingStatus, StatusHistoryEntry } from "../types/domain";
+import { BookingStatus, ExistingBookingSlot, StatusHistoryEntry } from "../types/domain";
 import {
   calculateBookingPricing,
   canTransitionBookingStatus,
+  hasScheduleConflict,
+  isImmediateExecutionWindow,
   isTerminalBookingStatus,
   isValidSpanishPostalCode,
   isWithinSpainBounds,
@@ -415,11 +417,19 @@ export const acceptBooking = onCall(
     let totalCents = 0;
     let commissionCents = 0;
 
-    // Strict atomic transaction preventing race conditions / double acceptance
+    // Strict atomic transaction preventing race conditions, double acceptance & schedule overlaps
     await db.runTransaction(async (tx) => {
-      const [bookingSnap, barberSnap] = await Promise.all([
+      const activeBookingsQuery = db
+        .collection("bookings")
+        .where("barberId", "==", actor.uid)
+        .where("status", "in", ["accepted", "barber_en_route", "arrived", "in_service"]);
+      const blockedSlotsQuery = barberRef.collection("blocked_slots");
+
+      const [bookingSnap, barberSnap, activeBookingsSnap, blockedSnap] = await Promise.all([
         tx.get(bookingRef),
         tx.get(barberRef),
+        tx.get(activeBookingsQuery),
+        tx.get(blockedSlotsQuery),
       ]);
 
       if (!bookingSnap.exists) {
@@ -430,13 +440,6 @@ export const acceptBooking = onCall(
       }
 
       const barber = barberSnap.data()!;
-      if (barber.activeBookingId && barber.activeBookingId !== bookingSnap.id) {
-        throw new HttpsError(
-          "failed-precondition",
-          "Ya tienes otra reserva activa asignada."
-        );
-      }
-
       const booking = bookingSnap.data()!;
       const currentStatus = booking.status as BookingStatus;
       if (currentStatus !== "offered" || !canTransitionBookingStatus(currentStatus, "accepted")) {
@@ -454,6 +457,53 @@ export const acceptBooking = onCall(
       const offerExpiresAt = booking.offerExpiresAt as Timestamp | null;
       if (offerExpiresAt && offerExpiresAt.toMillis() < Date.now()) {
         throw new HttpsError("deadline-exceeded", "La oferta ha expirado.");
+      }
+
+      const scheduledTs = booking.scheduledAt as Timestamp | undefined;
+      const requestedStartMs = scheduledTs ? scheduledTs.toMillis() : Date.now();
+      const requestedDuration = Number(booking.estimatedDurationMinutes ?? 30);
+      const isImmediate = isImmediateExecutionWindow(requestedStartMs, Date.now());
+
+      if (isImmediate && barber.activeBookingId && barber.activeBookingId !== bookingSnap.id) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Ya tienes otra reserva activa asignada."
+        );
+      }
+
+      const existingSlots: ExistingBookingSlot[] = [];
+      for (const doc of activeBookingsSnap.docs) {
+        if (doc.id === bookingRef.id) continue;
+        const d = doc.data();
+        const ts = d.scheduledAt as Timestamp | undefined;
+        existingSlots.push({
+          bookingId: doc.id,
+          status: d.status as BookingStatus,
+          scheduledAtMs: ts ? ts.toMillis() : 0,
+          estimatedDurationMinutes: Number(d.estimatedDurationMinutes ?? 30),
+        });
+      }
+      for (const doc of blockedSnap.docs) {
+        const d = doc.data();
+        const startTs = d.startAt as Timestamp | undefined;
+        const endTs = d.endAt as Timestamp | undefined;
+        if (startTs && endTs && endTs.toMillis() > startTs.toMillis()) {
+          existingSlots.push({
+            bookingId: `blocked_${doc.id}`,
+            status: "accepted",
+            scheduledAtMs: startTs.toMillis(),
+            estimatedDurationMinutes: Math.max(
+              5,
+              Math.ceil((endTs.toMillis() - startTs.toMillis()) / 60_000)
+            ),
+          });
+        }
+      }
+      if (hasScheduleConflict(requestedStartMs, requestedDuration, existingSlots)) {
+        throw new HttpsError(
+          "failed-precondition",
+          "El horario de esta reserva se solapa con otra cita o bloqueo en tu agenda."
+        );
       }
 
       customerId = String(booking.customerId);
@@ -481,11 +531,13 @@ export const acceptBooking = onCall(
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      tx.update(barberRef, {
-        activeBookingId: bookingRef.id,
-        available: false,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      if (isImmediate) {
+        tx.update(barberRef, {
+          activeBookingId: bookingRef.id,
+          available: false,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
 
       // For cash bookings, create an authoritative CASH_PENDING payment record
       if (paymentMethod === "CASH") {
@@ -650,6 +702,11 @@ export const cancelBooking = onCall(
       shouldAttemptRefund =
         booking.paymentMethod === "CARD" && booking.paymentStatus === "PAID";
 
+      const barberRef = assignedBarberId
+        ? db.collection("barbers").doc(assignedBarberId)
+        : null;
+      const barberSnap = barberRef ? await tx.get(barberRef) : null;
+
       const history: StatusHistoryEntry[] = Array.isArray(booking.statusHistory)
         ? [...booking.statusHistory]
         : [];
@@ -671,8 +728,8 @@ export const cancelBooking = onCall(
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      if (assignedBarberId) {
-        tx.update(db.collection("barbers").doc(assignedBarberId), {
+      if (barberRef && barberSnap?.exists && barberSnap.data()?.activeBookingId === bookingRef.id) {
+        tx.update(barberRef, {
           activeBookingId: null,
           updatedAt: FieldValue.serverTimestamp(),
         });
@@ -763,7 +820,11 @@ async function transitionAssignedBarberStatus(
   let customerId = "";
 
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(bookingRef);
+    const barberRef = db.collection("barbers").doc(barberUid);
+    const [snap, barberSnap] = await Promise.all([
+      tx.get(bookingRef),
+      targetStatus === "barber_en_route" ? tx.get(barberRef) : Promise.resolve(null),
+    ]);
     if (!snap.exists) {
       throw new HttpsError("not-found", "Reserva no encontrada.");
     }
@@ -777,6 +838,16 @@ async function transitionAssignedBarberStatus(
         "failed-precondition",
         `Transición inválida de ${currentStatus} a ${targetStatus}.`
       );
+    }
+
+    if (targetStatus === "barber_en_route" && barberSnap?.exists) {
+      const currentActiveId = barberSnap.data()?.activeBookingId as string | undefined;
+      if (currentActiveId && currentActiveId !== bookingId) {
+        throw new HttpsError(
+          "failed-precondition",
+          "Ya tienes otra reserva activa en curso."
+        );
+      }
     }
 
     customerId = String(booking.customerId);
@@ -795,6 +866,14 @@ async function transitionAssignedBarberStatus(
       statusHistory: history.slice(-30),
       updatedAt: FieldValue.serverTimestamp(),
     });
+
+    if (targetStatus === "barber_en_route") {
+      tx.update(barberRef, {
+        activeBookingId: bookingId,
+        available: false,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
   });
 
   await Promise.all([
@@ -910,6 +989,8 @@ export const completeBooking = onCall(
 
       customerId = String(booking.customerId);
       assignedBarberId = String(booking.barberId);
+      const barberRef = db.collection("barbers").doc(assignedBarberId);
+      const barberSnap = await tx.get(barberRef);
 
       // For CASH bookings, require barber confirmation of cash collection
       let nextPaymentStatus = booking.paymentStatus as string;
@@ -963,10 +1044,12 @@ export const completeBooking = onCall(
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      tx.update(db.collection("barbers").doc(assignedBarberId), {
-        activeBookingId: null,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      if (barberSnap.exists && barberSnap.data()?.activeBookingId === bookingRef.id) {
+        tx.update(barberRef, {
+          activeBookingId: null,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
     });
 
     // GDPR data minimization: delete temporary live location & revoke RTDB access immediately

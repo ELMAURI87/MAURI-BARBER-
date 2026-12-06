@@ -642,6 +642,26 @@ export async function callAdminUpsertService(
   return res.data;
 }
 
+export async function callAdminUpsertShop(
+  services: FirebaseServices,
+  shop: {
+    shopId: string;
+    ownerBarberId?: string | null;
+    name: string;
+    address: string;
+    city: string;
+    postalCode: string;
+    latitude: number;
+    longitude: number;
+    active: boolean;
+    verified: boolean;
+  }
+) {
+  const fn = httpsCallable(services.functions, "adminUpsertShop");
+  const res = await fn(shop);
+  return res.data;
+}
+
 export async function callAdminUpdateSupportTicket(
   services: FirebaseServices,
   payload: {

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Bell, FileText, Globe, Plus, Save, Scissors } from "lucide-react";
+import { Bell, FileText, Globe, Plus, Save, Scissors, Store } from "lucide-react";
 import { formatEur } from "../lib/adminAnalytics";
 import {
   AdminSnapshot,
@@ -7,6 +7,7 @@ import {
   ServiceCatalogItem,
   ServiceCategory,
   ServiceMode,
+  ShopRecord,
 } from "../types/admin";
 
 interface SettingsPageProps {
@@ -22,12 +23,25 @@ interface SettingsPageProps {
     allowedModes: ServiceMode[];
     active: boolean;
   }) => Promise<void>;
+  onUpsertShop: (shop: {
+    shopId: string;
+    ownerBarberId?: string | null;
+    name: string;
+    address: string;
+    city: string;
+    postalCode: string;
+    latitude: number;
+    longitude: number;
+    active: boolean;
+    verified: boolean;
+  }) => Promise<void>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   snapshot,
   onSaveSettings,
   onUpsertService,
+  onUpsertShop,
 }) => {
   const s = snapshot.settings;
 
@@ -66,6 +80,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [allowHome, setAllowHome] = useState(true);
   const [allowShop, setAllowShop] = useState(true);
   const [serviceActive, setServiceActive] = useState(true);
+
+  // Shop / establishment management state
+  const [shopId, setShopId] = useState("");
+  const [shopName, setShopName] = useState("");
+  const [shopAddress, setShopAddress] = useState("");
+  const [shopCity, setShopCity] = useState("Madrid");
+  const [shopPostalCode, setShopPostalCode] = useState("28013");
+  const [shopLat, setShopLat] = useState("40.4168");
+  const [shopLng, setShopLng] = useState("-3.7038");
+  const [shopOwnerBarberId, setShopOwnerBarberId] = useState("");
+  const [shopActive, setShopActive] = useState(true);
+  const [shopVerified, setShopVerified] = useState(true);
 
   const [busy, setBusy] = useState(false);
 
@@ -161,6 +187,52 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       setServiceId("");
       setServiceName("");
       setServiceDescription("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEditShop = (shop: ShopRecord) => {
+    setShopId(shop.id);
+    setShopName(shop.name);
+    setShopAddress(shop.address);
+    setShopCity(shop.city);
+    setShopPostalCode(shop.postalCode);
+    setShopLat(String(shop.latitude));
+    setShopLng(String(shop.longitude));
+    setShopOwnerBarberId(shop.ownerBarberId || "");
+    setShopActive(shop.active);
+    setShopVerified(shop.verified);
+  };
+
+  const handleSubmitShop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId =
+      shopId.trim() ||
+      `shop_${shopName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .slice(0, 28)}`;
+
+    setBusy(true);
+    try {
+      await onUpsertShop({
+        shopId: cleanId,
+        ownerBarberId: shopOwnerBarberId.trim() || null,
+        name: shopName.trim(),
+        address: shopAddress.trim(),
+        city: shopCity.trim(),
+        postalCode: shopPostalCode.trim(),
+        latitude: Number(shopLat) || 40.4168,
+        longitude: Number(shopLng) || -3.7038,
+        active: shopActive,
+        verified: shopVerified,
+      });
+      setShopId("");
+      setShopName("");
+      setShopAddress("");
+      setShopOwnerBarberId("");
     } finally {
       setBusy(false);
     }
@@ -546,6 +618,227 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <button type="submit" className="btn btn-gold" disabled={busy}>
                 <Save size={14} />
                 {serviceId ? "Actualizar servicio" : "Añadir al catálogo"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      {/* Physical Barber Shops / Establishments Management */}
+      <div className="grid-2" style={{ marginTop: 18 }}>
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">
+                <Store size={16} color="var(--gold)" />
+                Establecimientos y sedes ({snapshot.shops.length})
+              </h2>
+              <p className="card-subtitle">
+                Barberías verificadas para reservas presenciales (modo SHOP)
+              </p>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Local</th>
+                  <th>Ciudad / C.P.</th>
+                  <th>Estado</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {snapshot.shops.length === 0 ? (
+                  <tr>
+                    <td colSpan={4}>
+                      <div className="empty-state">Aún no hay establecimientos registrados.</div>
+                    </td>
+                  </tr>
+                ) : (
+                  snapshot.shops.map((shop) => (
+                    <tr key={shop.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{shop.name}</div>
+                        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                          {shop.address}
+                        </div>
+                      </td>
+                      <td>
+                        {shop.city} · <span className="mono">{shop.postalCode}</span>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <span
+                            className={`badge ${
+                              shop.active ? "badge-emerald" : "badge-crimson"
+                            }`}
+                          >
+                            {shop.active ? "Activo" : "Inactivo"}
+                          </span>
+                          <span
+                            className={`badge ${
+                              shop.verified ? "badge-gold" : "badge-muted"
+                            }`}
+                          >
+                            {shop.verified ? "Verificado" : "Pendiente"}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => handleEditShop(shop)}
+                        >
+                          Editar
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <form className="card" onSubmit={handleSubmitShop}>
+          <div className="card-header">
+            <h2 className="card-title">
+              <Plus size={16} color="var(--gold)" />
+              {shopId ? `Editar sede (${shopId})` : "Registrar establecimiento"}
+            </h2>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="shop-name">Nombre del establecimiento</label>
+                <input
+                  id="shop-name"
+                  required
+                  minLength={2}
+                  className="input"
+                  placeholder="Ej: Mauri Barber Gran Vía"
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="shop-owner">UID Barbero titular (opcional)</label>
+                <input
+                  id="shop-owner"
+                  className="input mono"
+                  placeholder="UID o vacío para admin"
+                  value={shopOwnerBarberId}
+                  onChange={(e) => setShopOwnerBarberId(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="shop-address">Dirección completa</label>
+              <input
+                id="shop-address"
+                required
+                minLength={5}
+                className="input"
+                placeholder="Calle Gran Vía 42, Local B"
+                value={shopAddress}
+                onChange={(e) => setShopAddress(e.target.value)}
+              />
+            </div>
+
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="shop-city">Ciudad</label>
+                <input
+                  id="shop-city"
+                  required
+                  minLength={2}
+                  className="input"
+                  value={shopCity}
+                  onChange={(e) => setShopCity(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="shop-cp">Código Postal (España)</label>
+                <input
+                  id="shop-cp"
+                  required
+                  pattern="[0-5][0-9]{4}"
+                  className="input mono"
+                  value={shopPostalCode}
+                  onChange={(e) => setShopPostalCode(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="shop-lat">Latitud (España)</label>
+                <input
+                  id="shop-lat"
+                  type="number"
+                  step="0.0001"
+                  required
+                  className="input mono"
+                  value={shopLat}
+                  onChange={(e) => setShopLat(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="shop-lng">Longitud (España)</label>
+                <input
+                  id="shop-lng"
+                  type="number"
+                  step="0.0001"
+                  required
+                  className="input mono"
+                  value={shopLng}
+                  onChange={(e) => setShopLng(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={shopActive}
+                  onChange={(e) => setShopActive(e.target.checked)}
+                />
+                Establecimiento activo
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input
+                  type="checkbox"
+                  checked={shopVerified}
+                  onChange={(e) => setShopVerified(e.target.checked)}
+                />
+                Verificado por administración
+              </label>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              {shopId && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setShopId("");
+                    setShopName("");
+                    setShopAddress("");
+                    setShopOwnerBarberId("");
+                  }}
+                >
+                  Limpiar
+                </button>
+              )}
+              <button type="submit" className="btn btn-gold" disabled={busy}>
+                <Save size={14} />
+                {shopId ? "Actualizar sede" : "Guardar sede"}
               </button>
             </div>
           </div>

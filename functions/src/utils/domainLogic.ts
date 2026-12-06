@@ -176,6 +176,14 @@ export function canRevealCustomerAddress(
   return false;
 }
 
+export function isImmediateExecutionWindow(
+  scheduledAtMs: number,
+  nowMs: number,
+  windowMs = 90 * 60 * 1000
+): boolean {
+  return scheduledAtMs - nowMs <= windowMs;
+}
+
 /**
  * Filters barber candidates by approval, online/available freshness, service
  * coverage, mode compatibility, radius, exclusions, and schedule conflicts.
@@ -198,7 +206,12 @@ export function filterAndRankBarbers(
     if (location.approvalStatus !== "APPROVED") continue;
     if (!location.online || !location.available) continue;
     if (nowMs - location.updatedAt > maxAgeMs) continue;
-    if (location.activeBookingId) continue;
+    if (
+      location.activeBookingId &&
+      isImmediateExecutionWindow(query.scheduledAtMs, nowMs)
+    ) {
+      continue;
+    }
 
     // Mode compatibility
     if (!location.serviceModes.includes(query.serviceMode)) continue;

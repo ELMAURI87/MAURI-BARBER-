@@ -1,5 +1,6 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { onValueWritten } from "firebase-functions/v2/database";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { geohashForLocation } from "geofire-common";
@@ -7,6 +8,7 @@ import { z } from "zod";
 import {
   APP_CHECK_ENFORCED,
   db,
+  FIRESTORE_DATABASE_ID,
   GOOGLE_ROUTES_API_KEY,
   REGION,
   rtdb,
@@ -16,6 +18,7 @@ import {
   assertNotRateLimited,
   loadPlatformSettings,
   requireAuth,
+  sendUserNotification,
   writeAuditLog,
 } from "../utils/security";
 import { processExpiredOfferForBooking } from "./bookingFunctions";
@@ -227,5 +230,101 @@ export const scheduledCleanupStaleData = onSchedule(
     });
 
     await Promise.all(removals);
+
+    // 4. Send upcoming scheduled appointment reminders (~60 min before start, once per booking)
+    const reminderWindowEndMs = nowMs + 60 * 60 * 1000;
+    const upcomingSnap = await db
+      .collection("bookings")
+      .where("status", "==", "accepted")
+      .where("scheduledAt", ">=", Timestamp.fromMillis(nowMs))
+      .where("scheduledAt", "<=", Timestamp.fromMillis(reminderWindowEndMs))
+      .limit(50)
+      .get();
+
+    const reminderTasks: Promise<unknown>[] = [];
+    for (const doc of upcomingSnap.docs) {
+      const b = doc.data();
+      if (b.reminderSentAt) continue;
+      const customerId = typeof b.customerId === "string" ? b.customerId : null;
+      const barberId = typeof b.barberId === "string" ? b.barberId : null;
+      const scheduledTs = b.scheduledAt as Timestamp | undefined;
+      const minsLeft = scheduledTs
+        ? Math.max(1, Math.round((scheduledTs.toMillis() - nowMs) / 60_000))
+        : 30;
+      const areaLabel = String(b.publicAreaLabel ?? "tu zona");
+
+      reminderTasks.push(
+        doc.ref.update({
+          reminderSentAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        })
+      );
+      if (customerId) {
+        reminderTasks.push(
+          sendUserNotification({
+            userId: customerId,
+            title: "Recordatorio de tu cita",
+            body: `Tu servicio de barbería en ${areaLabel} comienza en unos ${minsLeft} min.`,
+            type: "BOOKING_STATUS",
+            bookingId: doc.id,
+          })
+        );
+      }
+      if (barberId) {
+        reminderTasks.push(
+          sendUserNotification({
+            userId: barberId,
+            title: "Recordatorio de cita programada",
+            body: `Tienes un servicio programado en ${areaLabel} dentro de ${minsLeft} min.`,
+            type: "BOOKING_STATUS",
+            bookingId: doc.id,
+          })
+        );
+      }
+    }
+    await Promise.all(reminderTasks);
   }
 );
+
+/**
+ * Recomputes authoritative `ratingAvg` and `ratingCount` on `barbers/{barberId}`
+ * whenever a customer submits a verified review.
+ */
+export const onReviewCreated = onDocumentCreated(
+  {
+    document: "reviews/{reviewId}",
+    region: REGION,
+    database: FIRESTORE_DATABASE_ID,
+  },
+  async (event) => {
+    const data = event.data?.data();
+    const barberId = typeof data?.barberId === "string" ? data.barberId : null;
+    if (!barberId) return;
+
+    const reviewsSnap = await db
+      .collection("reviews")
+      .where("barberId", "==", barberId)
+      .limit(500)
+      .get();
+
+    if (reviewsSnap.empty) return;
+    let sum = 0;
+    let count = 0;
+    for (const rDoc of reviewsSnap.docs) {
+      const rating = Number(rDoc.data()?.rating ?? 0);
+      if (Number.isFinite(rating) && rating >= 1 && rating <= 5) {
+        sum += rating;
+        count += 1;
+      }
+    }
+    if (count === 0) return;
+
+    const ratingAvg = Number((sum / count).toFixed(2));
+    await db.collection("barbers").doc(barberId).update({
+      ratingAvg,
+      ratingCount: count,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+);
+

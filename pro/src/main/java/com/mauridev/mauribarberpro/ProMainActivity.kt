@@ -3,6 +3,7 @@ package com.mauridev.mauribarberpro
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -167,6 +168,9 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
 
     // 5. Registration / Profile Edit form
     if (barber == null || state.editingRegistration) {
+        BackHandler(enabled = barber != null && state.editingRegistration) {
+            viewModel.closeSubScreen()
+        }
         ProRegistrationScreen(
             initialDraft = viewModel.buildRegistrationDraft(),
             servicesCatalog = state.servicesCatalog,
@@ -218,6 +222,9 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
     }
 
     // 8. Secondary Profile Sub-screens
+    if (state.subScreen != ProSubScreen.None) {
+        BackHandler { viewModel.closeSubScreen() }
+    }
     when (state.subScreen) {
         ProSubScreen.PortfolioGallery -> {
             ProPortfolioScreen(
@@ -345,12 +352,8 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
                         )
 
                         ProTab.EARNINGS -> ProEarningsScreen(
-                            barberProfile = barber,
-                            payoutStatus = state.payoutStatus,
                             summary = state.earningsSummary,
-                            payments = state.payments,
-                            isOpeningStripe = state.isOpeningStripe,
-                            onStartStripeOnboarding = viewModel::startStripeConnectOnboarding
+                            payments = state.payments
                         )
 
                         ProTab.PROFILE -> ProProfileScreen(

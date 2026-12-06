@@ -1,7 +1,5 @@
 package com.mauridev.mauribarberpro.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,17 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,12 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.mauridev.mauribarberpro.data.model.BarberPayoutStatus
-import com.mauridev.mauribarberpro.data.model.BarberProfile
 import com.mauridev.mauribarberpro.data.model.PaymentRecord
 import com.mauridev.mauribarberpro.data.model.ProEarningsSummary
 import com.mauridev.mauribarberpro.domain.ProDomainLogic
@@ -58,16 +46,9 @@ import com.mauridev.mauribarberpro.ui.theme.ProSurfaceElevated
 
 @Composable
 fun ProEarningsScreen(
-    barberProfile: BarberProfile,
-    payoutStatus: BarberPayoutStatus?,
     summary: ProEarningsSummary,
-    payments: List<PaymentRecord>,
-    isOpeningStripe: Boolean,
-    onStartStripeOnboarding: ((String) -> Unit) -> Unit
+    payments: List<PaymentRecord>
 ) {
-    val context = LocalContext.current
-    val payoutsReady = barberProfile.stripePayoutsEnabled || payoutStatus?.payoutsEnabled == true
-    val detailsDone = barberProfile.stripeOnboardingComplete || payoutStatus?.detailsSubmitted == true
 
     LazyColumn(
         modifier = Modifier
@@ -139,15 +120,15 @@ fun ProEarningsScreen(
             }
         }
 
-        // Stripe Connect Express Hosted Onboarding Card (NEVER collects IBAN in app)
+        // Cash-Only Operations Card
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = ProSurfaceDark),
-                border = BorderStroke(1.dp, if (payoutsReady) ProEmerald else ProGold.copy(alpha = 0.55f))
+                border = BorderStroke(1.dp, ProEmerald.copy(alpha = 0.65f))
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -156,69 +137,31 @@ fun ProEarningsScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = if (payoutsReady) Icons.Filled.Verified else Icons.Filled.AccountBalance,
+                                imageVector = Icons.Filled.Verified,
                                 contentDescription = null,
-                                tint = if (payoutsReady) ProEmerald else ProGold
+                                tint = ProEmerald
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Stripe Connect · Cobros", style = MaterialTheme.typography.titleMedium)
+                            Text("Modalidad Solo Efectivo", style = MaterialTheme.typography.titleMedium)
                         }
                         Surface(
-                            color = (if (payoutsReady) ProEmerald else ProAmber).copy(alpha = 0.18f),
+                            color = ProEmerald.copy(alpha = 0.18f),
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = when {
-                                    payoutsReady -> "Activo"
-                                    detailsDone -> "En revisión"
-                                    else -> "Pendiente"
-                                },
+                                text = "Activo · EUR",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (payoutsReady) ProEmerald else ProAmber,
+                                color = ProEmerald,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
                     Text(
-                        text = if (payoutsReady) {
-                            "Tu cuenta de transferencias en Stripe Connect está verificada y lista para recibir liquidaciones en EUR."
-                        } else {
-                            "Completa el alta de cobros y tu cuenta bancaria directamente en el entorno seguro de Stripe Connect. MAURI BARBER PRO nunca solicita ni almacena tus credenciales bancarias."
-                        },
+                        text = "Cobras el importe íntegro en efectivo directamente al finalizar el corte y confirmarlo en la app. El servidor registra automáticamente tu neto y la comisión de plataforma sin requerir cuentas bancarias ni pasarelas externas.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Button(
-                        onClick = {
-                            onStartStripeOnboarding { url ->
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                }
-                            }
-                        },
-                        enabled = !isOpeningStripe,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ProGold,
-                            contentColor = ProObsidian
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("pro_stripe_connect_button")
-                    ) {
-                        if (isOpeningStripe) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ProObsidian)
-                        } else {
-                            Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (payoutsReady) "Gestionar cuenta en Stripe Connect"
-                                else "Completar alta en Stripe Connect"
-                            )
-                        }
-                    }
                 }
             }
         }

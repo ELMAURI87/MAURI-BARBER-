@@ -289,7 +289,8 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
                 available = isAvailableIdle && !isEnRoute,
                 maxRadiusKm = barber.maxRadiusKm,
                 serviceModes = barber.serviceModes,
-                serviceIds = barber.serviceIds
+                serviceIds = barber.serviceIds,
+                activeBookingId = if (isEnRoute) activeBooking?.id else null
             )
         } else if (_uiState.value.telemetry.isTracking) {
             ProLocationTrackingService.stop(app)

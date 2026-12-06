@@ -139,7 +139,7 @@ export const approveBarber = onCall(
         userId: barberId,
         title: approved ? "¡Cuenta de barbero aprobada!" : "Actualización de tu solicitud",
         body: approved
-          ? "Ya puedes activar tu disponibilidad y configurar Stripe Connect."
+          ? "Ya puedes activar tu disponibilidad y empezar a recibir reservas."
           : `Estado de cuenta actualizado a ${decision}.${reason ? ` Motivo: ${reason}` : ""}`,
         type: "BARBER_APPROVAL",
       }),

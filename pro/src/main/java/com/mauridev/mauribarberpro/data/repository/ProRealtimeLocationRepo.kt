@@ -82,7 +82,8 @@ class ProRealtimeLocationRepo {
         available: Boolean,
         maxRadiusKm: Double,
         serviceModes: List<String>,
-        serviceIds: List<String>
+        serviceIds: List<String>,
+        activeBookingId: String? = null
     ): Result<Long> = runCatching {
         val db = rtdb ?: error("Realtime Database no configurada.")
         val nowMs = System.currentTimeMillis()
@@ -101,6 +102,9 @@ class ProRealtimeLocationRepo {
             "serviceIds" to serviceIds,
             "updatedAt" to nowMs
         )
+        if (!activeBookingId.isNullOrBlank()) {
+            payload["activeBookingId"] = activeBookingId
+        }
         db.getReference("barberLocations").child(uid).setValue(payload).await()
         db.getReference("presence").child(uid).setValue(
             mapOf(

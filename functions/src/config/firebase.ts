@@ -28,9 +28,9 @@ export const storage = admin.storage(app);
 
 export function createStripeClient(): Stripe {
   const apiKey = STRIPE_SECRET_KEY.value() || process.env.STRIPE_SECRET_KEY || "";
-  if (!apiKey) {
+  if (!apiKey || apiKey === "DISABLED") {
     throw new Error(
-      "STRIPE_SECRET_KEY is not configured. Set it via Firebase Functions Secret Manager."
+      "Los pagos online con Stripe están desactivados (modo solo efectivo)."
     );
   }
   return new Stripe(apiKey, {

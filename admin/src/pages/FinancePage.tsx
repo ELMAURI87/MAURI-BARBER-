@@ -172,13 +172,13 @@ export const FinancePage: React.FC<FinancePageProps> = ({
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Pagos Online (Stripe)</span>
+            <span className="kpi-label">Pasarela Online (Stripe)</span>
             <span className="kpi-icon sky">
               <CreditCard size={17} />
             </span>
           </div>
           <div className="kpi-value">{formatEur(metrics.onlineRevenueCents)}</div>
-          <div className="kpi-hint">Tarjetas y Stripe Connect</div>
+          <div className="kpi-hint">Desactivada · Modo solo efectivo activo</div>
         </div>
 
         <div className="kpi-card">
@@ -480,21 +480,21 @@ export const FinancePage: React.FC<FinancePageProps> = ({
         </div>
       </div>
 
-      {/* Stripe Connect Settlement Status (Zero Bank Credentials Exposed) */}
+      {/* Stripe Connect Settlement Status (Inactive in Cash-Only Mode) */}
       <div className="card">
         <div className="card-header">
           <div>
             <h2 className="card-title">
               <Landmark size={17} color="var(--gold)" />
-              Stripe Connect — Estado de liquidaciones por barbero
+              Stripe Connect — Estado (desactivado en modo solo efectivo)
             </h2>
             <p className="card-subtitle">
-              Solo estados verificados e ID enmascarado; jamás se muestran IBAN ni
-              credenciales bancarias
+              La plataforma opera actualmente exclusivamente con pagos en efectivo; las
+              liquidaciones en EUR se calculan automáticamente sin pasarela externa
             </p>
           </div>
-          <span className="badge badge-emerald">
-            <Shield size={13} /> PCI-DSS / Stripe Hosted
+          <span className="badge badge-amber">
+            <Shield size={13} /> Solo Efectivo Activo
           </span>
         </div>
 

@@ -18,6 +18,7 @@ export {
   updateBarberAvailability,
   onPresenceStatusChanged,
   scheduledCleanupStaleData,
+  onReviewCreated,
 } from "./functions/barberAndGeoFunctions";
 
 export {
@@ -40,6 +41,7 @@ export {
   adminIssueRefund,
   adminUpdatePlatformSettings,
   adminUpsertService,
+  adminUpsertShop,
   adminUpdateSupportTicket,
   adminGetStripeConnectSummary,
 } from "./functions/adminPanelFunctions";

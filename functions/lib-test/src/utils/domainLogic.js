@@ -12,6 +12,7 @@ exports.computeHaversineKm = computeHaversineKm;
 exports.calculateBookingPricing = calculateBookingPricing;
 exports.hasScheduleConflict = hasScheduleConflict;
 exports.canRevealCustomerAddress = canRevealCustomerAddress;
+exports.isImmediateExecutionWindow = isImmediateExecutionWindow;
 exports.filterAndRankBarbers = filterAndRankBarbers;
 exports.TERMINAL_BOOKING_STATUSES = new Set([
     "completed",
@@ -137,6 +138,9 @@ function canRevealCustomerAddress(booking, requesterUid, isAdmin) {
     }
     return false;
 }
+function isImmediateExecutionWindow(scheduledAtMs, nowMs, windowMs = 90 * 60 * 1000) {
+    return scheduledAtMs - nowMs <= windowMs;
+}
 /**
  * Filters barber candidates by approval, online/available freshness, service
  * coverage, mode compatibility, radius, exclusions, and schedule conflicts.
@@ -154,8 +158,10 @@ function filterAndRankBarbers(candidates, query, nowMs, staleMaxAgeSeconds) {
             continue;
         if (nowMs - location.updatedAt > maxAgeMs)
             continue;
-        if (location.activeBookingId)
+        if (location.activeBookingId &&
+            isImmediateExecutionWindow(query.scheduledAtMs, nowMs)) {
             continue;
+        }
         // Mode compatibility
         if (!location.serviceModes.includes(query.serviceMode))
             continue;

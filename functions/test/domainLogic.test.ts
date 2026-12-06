@@ -216,5 +216,56 @@ describe("Mauri Barber — Nearby Barber Matching & Schedule Conflict Detection"
     assert.equal(hasScheduleConflict(nowMs, 30, [blockedSlot]), true);
     assert.equal(hasScheduleConflict(nowMs + 120 * 60_000, 30, [blockedSlot]), false);
   });
+
+  it("allows future scheduled bookings for an active barber when there is no schedule overlap", () => {
+    const busyRightNow = makeBarber({
+      barberId: "b_active_now",
+      lat: 40.417,
+      lng: -3.704,
+      activeBookingId: "bk_current",
+    });
+    const currentSlot: ExistingBookingSlot = {
+      bookingId: "bk_current",
+      status: "in_service",
+      scheduledAtMs: nowMs - 10 * 60_000,
+      estimatedDurationMinutes: 45,
+    };
+
+    // Immediate request: excluded due to activeBookingId
+    const immediateRanked = filterAndRankBarbers(
+      [{ location: busyRightNow, existingBookings: [currentSlot] }],
+      {
+        lat: 40.4168,
+        lng: -3.7038,
+        serviceIds: ["svc_fade"],
+        serviceMode: "HOME",
+        scheduledAtMs: nowMs,
+        estimatedDurationMinutes: 30,
+      },
+      nowMs,
+      120
+    );
+    assert.equal(immediateRanked.length, 0);
+
+    // Future scheduled request (+4 hours): eligible because it is outside the immediate window and has no overlap
+    const futureRanked = filterAndRankBarbers(
+      [{ location: busyRightNow, existingBookings: [currentSlot] }],
+      {
+        lat: 40.4168,
+        lng: -3.7038,
+        serviceIds: ["svc_fade"],
+        serviceMode: "HOME",
+        scheduledAtMs: nowMs + 4 * 3600_000,
+        estimatedDurationMinutes: 30,
+      },
+      nowMs,
+      120
+    );
+    assert.deepEqual(
+      futureRanked.map((r) => r.barberId),
+      ["b_active_now"]
+    );
+  });
 });
+
 

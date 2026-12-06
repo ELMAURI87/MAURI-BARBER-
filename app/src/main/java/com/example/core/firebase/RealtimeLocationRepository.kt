@@ -40,6 +40,8 @@ class RealtimeLocationRepository {
         val db = database ?: return flowOf(emptyMap())
         return callbackFlow {
             val ref = db.reference.child("barberLocations")
+                .orderByChild("available")
+                .equalTo(true)
             val listener = object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
                     val result = mutableMapOf<String, LiveBarberLocation>()

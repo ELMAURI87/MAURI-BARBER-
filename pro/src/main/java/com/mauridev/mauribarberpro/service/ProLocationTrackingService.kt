@@ -71,6 +71,7 @@ class ProLocationTrackingService : Service() {
     private var maxRadiusKm: Double = 12.0
     private var serviceModes: List<String> = listOf("HOME")
     private var serviceIds: List<String> = emptyList()
+    private var activeBookingId: String? = null
     private var lastKnownLocation: Location? = null
 
     private val locationCallback = object : LocationCallback() {
@@ -108,6 +109,7 @@ class ProLocationTrackingService : Service() {
                 maxRadiusKm = intent.getDoubleExtra(EXTRA_MAX_RADIUS_KM, 12.0)
                 serviceModes = intent.getStringArrayListExtra(EXTRA_SERVICE_MODES) ?: listOf("HOME")
                 serviceIds = intent.getStringArrayListExtra(EXTRA_SERVICE_IDS) ?: emptyList()
+                activeBookingId = intent.getStringExtra(EXTRA_ACTIVE_BOOKING_ID)?.takeIf { it.isNotBlank() }
 
                 promoteToForeground()
                 if (presenceDetach == null) {
@@ -250,7 +252,8 @@ class ProLocationTrackingService : Service() {
                 available = isAvailableForNewOffers,
                 maxRadiusKm = maxRadiusKm,
                 serviceModes = serviceModes,
-                serviceIds = serviceIds
+                serviceIds = serviceIds,
+                activeBookingId = activeBookingId
             )
             result.onSuccess { publishedAt ->
                 _telemetryState.update {
@@ -407,6 +410,7 @@ class ProLocationTrackingService : Service() {
         const val EXTRA_MAX_RADIUS_KM = "extra_max_radius_km"
         const val EXTRA_SERVICE_MODES = "extra_service_modes"
         const val EXTRA_SERVICE_IDS = "extra_service_ids"
+        const val EXTRA_ACTIVE_BOOKING_ID = "extra_active_booking_id"
 
         private val _telemetryState = MutableStateFlow(LocationTelemetryState())
         val telemetryState: StateFlow<LocationTelemetryState> = _telemetryState.asStateFlow()
@@ -417,7 +421,8 @@ class ProLocationTrackingService : Service() {
             available: Boolean,
             maxRadiusKm: Double,
             serviceModes: List<String>,
-            serviceIds: List<String>
+            serviceIds: List<String>,
+            activeBookingId: String? = null
         ) {
             val intent = Intent(context, ProLocationTrackingService::class.java).apply {
                 action = ACTION_START_OR_UPDATE
@@ -426,6 +431,9 @@ class ProLocationTrackingService : Service() {
                 putExtra(EXTRA_MAX_RADIUS_KM, maxRadiusKm)
                 putStringArrayListExtra(EXTRA_SERVICE_MODES, ArrayList(serviceModes))
                 putStringArrayListExtra(EXTRA_SERVICE_IDS, ArrayList(serviceIds))
+                if (!activeBookingId.isNullOrBlank()) {
+                    putExtra(EXTRA_ACTIVE_BOOKING_ID, activeBookingId)
+                }
             }
             ContextCompat.startForegroundService(context, intent)
         }

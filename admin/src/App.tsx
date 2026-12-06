@@ -9,6 +9,7 @@ import {
   callAdminUpdatePlatformSettings,
   callAdminUpdateSupportTicket,
   callAdminUpsertService,
+  callAdminUpsertShop,
   callAdminVerifyAccess,
   callApproveBarber,
   callDeleteUserAccountGdpr,
@@ -460,6 +461,68 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleUpsertShop = async (shop: {
+    shopId: string;
+    ownerBarberId?: string | null;
+    name: string;
+    address: string;
+    city: string;
+    postalCode: string;
+    latitude: number;
+    longitude: number;
+    active: boolean;
+    verified: boolean;
+  }) => {
+    if (isDemoMode) {
+      setDemoSnapshot((prev) => {
+        const exists = prev.shops.some((x) => x.id === shop.shopId);
+        const mapped = {
+          id: shop.shopId,
+          ownerBarberId: shop.ownerBarberId || "admin_demo",
+          name: shop.name,
+          address: shop.address,
+          city: shop.city,
+          postalCode: shop.postalCode,
+          latitude: shop.latitude,
+          longitude: shop.longitude,
+          active: shop.active,
+          verified: shop.verified,
+        };
+        return {
+          ...prev,
+          shops: exists
+            ? prev.shops.map((x) => (x.id === shop.shopId ? mapped : x))
+            : [...prev.shops, mapped],
+          auditLogs: [
+            {
+              id: `demo_log_${Date.now()}`,
+              actorId: "admin_demo",
+              actorRole: "ADMIN",
+              action: exists ? "SHOP_UPDATED" : "SHOP_CREATED",
+              resourceType: "shop",
+              resourceId: shop.shopId,
+              metadata: { name: shop.name, city: shop.city, env: "DEMO" },
+              timestampMs: Date.now(),
+            },
+            ...prev.auditLogs,
+          ],
+        };
+      });
+      pushToast(`[DEMO] Establecimiento "${shop.name}" guardado.`);
+      return;
+    }
+    if (!firebaseServices) return;
+    try {
+      await callAdminUpsertShop(firebaseServices, shop);
+      pushToast(`Establecimiento "${shop.name}" guardado y auditado en servidor.`);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Error guardando establecimiento",
+        true
+      );
+    }
+  };
+
   const handleUpdateTicket = async (payload: {
     ticketId: string;
     status: TicketStatus;
@@ -590,6 +653,7 @@ export const App: React.FC = () => {
             snapshot={activeSnapshot}
             onSaveSettings={handleSaveSettings}
             onUpsertService={handleUpsertService}
+            onUpsertShop={handleUpsertShop}
           />
         )}
         {activeSection === "support" && (
