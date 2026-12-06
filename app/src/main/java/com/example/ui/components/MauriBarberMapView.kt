@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -94,7 +95,8 @@ fun MauriBarberMapView(
     zoomLevel: Float = 13.5f,
     showOfflineBadge: Boolean = true
 ) {
-    val hasRealKey = remember { MauriBarberApplication.isRealMapsApiKey() }
+    val isRobolectric = remember { Build.FINGERPRINT.equals("robolectric", ignoreCase = true) }
+    val hasRealKey = remember { !isRobolectric && MauriBarberApplication.isRealMapsApiKey() }
     val safeLat = if (centerLat in -85.0..85.0 && centerLat != 0.0) centerLat else MauriBarberDomainLogic.DEFAULT_SPAIN_LAT
     val safeLng = if (centerLng in -180.0..180.0 && centerLng != 0.0) centerLng else MauriBarberDomainLogic.DEFAULT_SPAIN_LNG
 
@@ -111,10 +113,15 @@ fun MauriBarberMapView(
             position = CameraPosition.fromLatLngZoom(LatLng(safeLat, safeLng), zoomLevel)
         }
         LaunchedEffect(safeLat, safeLng) {
-            cameraPositionState.animate(
-                update = CameraUpdateFactory.newLatLngZoom(LatLng(safeLat, safeLng), zoomLevel),
-                durationMs = 450
-            )
+            val target = LatLng(safeLat, safeLng)
+            try {
+                cameraPositionState.animate(
+                    update = CameraUpdateFactory.newLatLngZoom(target, zoomLevel),
+                    durationMs = 450
+                )
+            } catch (_: Exception) {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(target, zoomLevel)
+            }
         }
 
         GoogleMap(

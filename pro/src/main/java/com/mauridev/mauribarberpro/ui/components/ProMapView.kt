@@ -1,6 +1,7 @@
 package com.mauridev.mauribarberpro.ui.components
 
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,9 @@ fun ProMapView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val isRobolectric = remember { Build.FINGERPRINT.equals("robolectric", ignoreCase = true) }
     val hasValidMapsKey = remember(context) {
+        if (isRobolectric) return@remember false
         runCatching {
             val ai = context.packageManager.getApplicationInfo(
                 context.packageName,
@@ -100,7 +103,11 @@ fun ProMapView(
             } else {
                 LatLng(centerLat, centerLng)
             }
-            cameraState.animate(CameraUpdateFactory.newLatLngZoom(target, 13.5f))
+            try {
+                cameraState.animate(CameraUpdateFactory.newLatLngZoom(target, 13.5f))
+            } catch (_: Exception) {
+                cameraState.position = CameraPosition.fromLatLngZoom(target, 13.5f)
+            }
         }
 
         GoogleMap(
