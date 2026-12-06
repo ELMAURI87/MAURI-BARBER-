@@ -1,0 +1,6 @@
+{
+  "name": "Mauri Barber",
+  "description": "Plataforma española de contratación de servicios de barbería bajo demanda con infraestructura compartida Firebase, geolocalización en tiempo real y pagos con Stripe Connect.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

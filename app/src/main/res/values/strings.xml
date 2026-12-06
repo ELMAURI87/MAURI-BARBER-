@@ -1,0 +1,91 @@
+<resources>
+    <string name="app_name">Mauri Barber</string>
+    <string name="brand_wordmark">MAURI BARBER</string>
+    <string name="brand_tagline">Barbería de autor a domicilio y en salón · España</string>
+
+    <!-- Navigation -->
+    <string name="nav_explore">Explorar</string>
+    <string name="nav_services">Servicios</string>
+    <string name="nav_bookings">Reservas</string>
+    <string name="nav_profile">Perfil</string>
+
+    <!-- Modes -->
+    <string name="mode_home">A domicilio</string>
+    <string name="mode_shop">En barbería</string>
+    <string name="mode_home_full">Corte a domicilio</string>
+    <string name="mode_shop_full">Reserva en barbería</string>
+
+    <!-- Phone Auth & Onboarding -->
+    <string name="auth_title">Accede con tu teléfono</string>
+    <string name="auth_subtitle">Te enviaremos un código SMS seguro para verificar tu identidad. Sin contraseñas ni correo electrónico.</string>
+    <string name="auth_phone_label">Número de teléfono</string>
+    <string name="auth_phone_placeholder">612 345 678</string>
+    <string name="auth_send_sms">Enviar código SMS</string>
+    <string name="auth_prefix_title">Seleccionar prefijo internacional</string>
+    <string name="auth_otp_title">Introduce el código SMS</string>
+    <string name="auth_otp_subtitle">Enviado a %1$s</string>
+    <string name="auth_verify_otp">Verificar código</string>
+    <string name="auth_resend_otp">Reenviar SMS</string>
+    <string name="auth_resend_countdown">Reenviar en %1$ds</string>
+    <string name="auth_change_phone">Cambiar número</string>
+    <string name="auth_or_divider">o bien</string>
+    <string name="action_sign_in_google">Continuar con Google</string>
+    <string name="auth_google_hint">Acceso alternativo mientras activas SMS en Firebase Console</string>
+
+    <!-- Profile Onboarding -->
+    <string name="onboarding_profile_title">Completa tu perfil</string>
+    <string name="onboarding_profile_subtitle">Solo necesitamos tu nombre y teléfono para coordinar tus citas con tu barbero.</string>
+    <string name="onboarding_name_label">Nombre y apellidos</string>
+    <string name="onboarding_gdpr_label">Acepto la Política de privacidad y las Condiciones de uso (RGPD · España)</string>
+    <string name="onboarding_save_continue">Guardar y continuar</string>
+
+    <!-- Permissions Onboarding -->
+    <string name="perm_title">Permisos opcionales</string>
+    <string name="perm_subtitle">Solicitamos cada permiso únicamente cuando es necesario. Nunca te rastreamos en segundo plano.</string>
+    <string name="perm_location_title">Ubicación durante el uso</string>
+    <string name="perm_location_desc">Para mostrar barberos cercanos, situar tu dirección a domicilio y calcular distancias reales.</string>
+    <string name="perm_notif_title">Notificaciones push</string>
+    <string name="perm_notif_desc">Para avisarte cuando tu barbero acepte, salga en camino, llegue o se confirme tu pago.</string>
+    <string name="perm_grant_action">Permitir</string>
+    <string name="perm_granted">Concedido</string>
+    <string name="perm_continue">Entrar a Mauri Barber</string>
+
+    <!-- Explore / Map -->
+    <string name="search_placeholder">Buscar barbero, servicio o zona…</string>
+    <string name="filters_title">Filtrar profesionales</string>
+    <string name="filters_apply">Aplicar filtros</string>
+    <string name="filters_reset">Limpiar</string>
+    <string name="use_my_location">Usar mi ubicación</string>
+    <string name="search_nearby_cta">Buscar cercanos</string>
+    <string name="maps_key_missing_badge">Modo mapa offline · Configura MAPS_API_KEY en Secrets para Google Maps</string>
+    <string name="empty_barbers_title">Sin barberos disponibles ahora</string>
+    <string name="empty_barbers_body">Solo mostramos profesionales aprobados, conectados y disponibles en Firebase. Prueba a ampliar el radio o revisa más tarde.</string>
+    <string name="empty_shops_title">Sin barberías activas cercanas</string>
+    <string name="empty_shops_body">Aún no hay establecimientos activos publicados en Firestore para esta búsqueda.</string>
+
+    <!-- Services -->
+    <string name="services_title">Catálogo de servicios</string>
+    <string name="services_subtitle">Precios y duraciones actualizados en tiempo real desde Firebase</string>
+    <string name="empty_services_title">Catálogo pendiente de configuración</string>
+    <string name="empty_services_body">Los servicios y precios en EUR se cargan directamente desde la colección services en Firestore.</string>
+    <string name="book_selected_cta">Reservar (%1$d)</string>
+
+    <!-- Booking Flow -->
+    <string name="booking_title">Nueva reserva</string>
+    <string name="booking_immediate">Servicio inmediato</string>
+    <string name="booking_scheduled">Programar cita</string>
+    <string name="booking_confirm_cta">Confirmar reserva</string>
+    <string name="payment_cash">Efectivo al finalizar</string>
+    <string name="payment_cash_note">El importe quedará registrado como pendiente hasta que el barbero confirme el cobro al terminar el servicio.</string>
+
+    <!-- Tracking -->
+    <string name="tracking_title">Seguimiento en vivo</string>
+    <string name="tracking_gps_unavailable">Seguimiento GPS temporalmente indisponible. Esperando señal real del profesional.</string>
+    <string name="tracking_cancel_booking">Cancelar reserva</string>
+
+    <!-- Profile & Account -->
+    <string name="action_sign_out">Cerrar sesión</string>
+    <string name="action_delete_account">Eliminar mi cuenta</string>
+    <string name="delete_account_warning">Esta acción elimina permanentemente tu perfil, direcciones guardadas, favoritos y cuenta conforme al Art. 17 del RGPD. No se puede realizar con reservas activas.</string>
+    <string name="action_back">Volver</string>
+</resources>

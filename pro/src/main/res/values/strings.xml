@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Mauri Barber Pro</string>
+    <string name="pro_brand_subtitle">PLATAFORMA PROFESIONAL · ESPAÑA</string>
+    <string name="pro_channel_offers_name">Solicitudes de servicio</string>
+    <string name="pro_channel_offers_desc">Alertas urgentes de nuevas reservas y cuenta atrás</string>
+    <string name="pro_channel_tracking_name">Ubicación profesional activa</string>
+    <string name="pro_channel_tracking_desc">Notificación permanente mientras estás disponible o en desplazamiento</string>
+    <string name="pro_channel_payments_name">Ingresos y liquidaciones</string>
+    <string name="pro_channel_payments_desc">Confirmaciones de cobro y transferencias Stripe Connect</string>
+</resources>

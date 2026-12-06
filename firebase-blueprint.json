@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Identidad del usuario en Mauri Barber (cliente, barbero o administrador).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID del usuario." },
+        "phoneNumber": { "type": "string", "description": "Teléfono verificado en formato E.164 (ej. +34600123456)." },
+        "phoneVerified": { "type": "boolean", "description": "Indica si el teléfono ha sido verificado por Firebase Auth / backend." },
+        "displayName": { "type": "string", "description": "Nombre completo visible." },
+        "email": { "type": "string", "format": "email", "description": "Correo electrónico del usuario." },
+        "photoUrl": { "type": "string", "description": "URL opcional de foto de perfil en Firebase Storage." },
+        "role": { "type": "string", "enum": ["CUSTOMER", "BARBER", "ADMIN"], "description": "Rol de acceso. ADMIN solo asignable desde backend con custom claims." },
+        "active": { "type": "boolean", "description": "Indica si la cuenta está activa." },
+        "locale": { "type": "string", "description": "Idioma preferido (por defecto es-ES)." },
+        "fcmTokens": { "type": "array", "description": "Tokens FCM registrados del usuario (máximo 5)." },
+        "gdprConsentAt": { "type": "string", "format": "date-time", "description": "Marca temporal del servidor del consentimiento RGPD (FieldValue.serverTimestamp())." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación del servidor (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Última actualización del servidor (FieldValue.serverTimestamp())." }
+      },
+      "required": ["uid", "displayName", "role", "phoneVerified", "active", "createdAt", "updatedAt"]
+    },
+    "Barber": {
+      "title": "Barber",
+      "description": "Perfil profesional público de barbero, aprobación administrativa, servicios, disponibilidad y radio de desplazamiento.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del barbero propietario del perfil." },
+        "displayName": { "type": "string", "description": "Nombre profesional visible para clientes." },
+        "photoUrl": { "type": "string", "description": "Foto profesional opcional." },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"], "description": "Estado de aprobación administrativa. Siempre inicia en PENDING." },
+        "bio": { "type": "string", "description": "Descripción profesional y especialidades." },
+        "yearsExperience": { "type": "integer", "description": "Años de experiencia profesional." },
+        "serviceIds": { "type": "array", "description": "Lista acotada de IDs de servicios ofrecidos (máximo 30)." },
+        "serviceModes": { "type": "array", "description": "Modalidades soportadas: HOME y/o SHOP." },
+        "shopId": { "type": "string", "description": "ID opcional del establecimiento asociado." },
+        "available": { "type": "boolean", "description": "Disponibilidad para recibir ofertas de reserva." },
+        "online": { "type": "boolean", "description": "Estado de conexión en tiempo real sincronizado con RTDB." },
+        "maxRadiusKm": { "type": "number", "description": "Radio máximo de desplazamiento en kilómetros (1 a 50)." },
+        "baseLat": { "type": "number", "description": "Latitud base aproximada." },
+        "baseLng": { "type": "number", "description": "Longitud base aproximada." },
+        "geohash": { "type": "string", "description": "Geohash para búsquedas geográficas." },
+        "ratingAvg": { "type": "number", "description": "Valoración media calculada en servidor (0.0 a 5.0)." },
+        "ratingCount": { "type": "integer", "description": "Número total de valoraciones." },
+        "stripeOnboardingComplete": { "type": "boolean", "description": "Estado de onboarding en Stripe Connect." },
+        "stripePayoutsEnabled": { "type": "boolean", "description": "Indica si Stripe Connect tiene cobros/transferencias habilitados." },
+        "activeBookingId": { "type": "string", "description": "ID de reserva activa en curso (si existe)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Marca temporal del servidor (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Marca temporal del servidor (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "approvalStatus", "serviceIds", "serviceModes", "available", "online", "maxRadiusKm", "ratingAvg", "ratingCount", "stripeOnboardingComplete", "stripePayoutsEnabled", "createdAt", "updatedAt"]
+    },
+    "BarberPrivatePayout": {
+      "title": "BarberPrivatePayout",
+      "description": "Datos sensibles de cobro Stripe Connect del barbero aislados de consultas públicas.",
+      "type": "object",
+      "properties": {
+        "barberId": { "type": "string", "description": "UID del barbero." },
+        "stripeAccountId": { "type": "string", "description": "ID de cuenta Express de Stripe Connect (acct_...)." },
+        "chargesEnabled": { "type": "boolean" },
+        "payoutsEnabled": { "type": "boolean" },
+        "detailsSubmitted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["barberId", "stripeAccountId", "chargesEnabled", "payoutsEnabled", "detailsSubmitted", "updatedAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Establecimiento físico de barbería en España con dirección, coordenadas y horarios.",
+      "type": "object",
+      "properties": {
+        "ownerBarberId": { "type": "string", "description": "UID del barbero propietario del local." },
+        "name": { "type": "string", "description": "Nombre comercial del establecimiento." },
+        "address": { "type": "string", "description": "Dirección postal del local." },
+        "city": { "type": "string", "description": "Ciudad." },
+        "postalCode": { "type": "string", "description": "Código postal español (5 dígitos)." },
+        "countryCode": { "type": "string", "description": "Código ISO de país (ES)." },
+        "latitude": { "type": "number", "description": "Latitud WGS84." },
+        "longitude": { "type": "number", "description": "Longitud WGS84." },
+        "geohash": { "type": "string", "description": "Geohash de ubicación del local." },
+        "phoneNumber": { "type": "string", "description": "Teléfono del establecimiento." },
+        "openingHours": { "type": "object", "description": "Mapa de horarios por día de la semana." },
+        "active": { "type": "boolean", "description": "Indica si el establecimiento está activo." },
+        "verified": { "type": "boolean", "description": "Verificación administrativa del local." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerBarberId", "name", "address", "city", "postalCode", "countryCode", "latitude", "longitude", "geohash", "active", "verified", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Catálogo oficial de servicios de barbería (cortes, barba, afeitado, tratamientos).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nombre del servicio." },
+        "category": { "type": "string", "enum": ["HAIRCUT", "BEARD", "SHAVE", "TREATMENT", "COMBO"] },
+        "description": { "type": "string" },
+        "durationMinutes": { "type": "integer", "description": "Duración estimada en minutos." },
+        "basePriceCents": { "type": "integer", "description": "Precio base en céntimos de euro." },
+        "currency": { "type": "string", "description": "Divisa ISO (EUR)." },
+        "allowedModes": { "type": "array", "description": "Modalidades permitidas: HOME y/o SHOP." },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "durationMinutes", "basePriceCents", "currency", "allowedModes", "active", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Reserva de servicio con máquina de estados, historial auditable y precios calculados en servidor.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "barberId": { "type": "string", "description": "UID del barbero asignado tras aceptación." },
+        "shopId": { "type": "string", "description": "ID de local cuando serviceMode es SHOP." },
+        "serviceIds": { "type": "array", "description": "Servicios solicitados (máximo 10)." },
+        "serviceMode": { "type": "string", "enum": ["HOME", "SHOP"] },
+        "status": {
+          "type": "string",
+          "enum": ["requested", "searching", "offered", "accepted", "barber_en_route", "arrived", "in_service", "completed", "cancelled", "expired"]
+        },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "estimatedDurationMinutes": { "type": "integer" },
+        "subtotalCents": { "type": "integer" },
+        "homeFeeCents": { "type": "integer" },
+        "commissionCents": { "type": "integer" },
+        "totalCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CARD", "CASH"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "AUTHORIZED", "PAID", "REFUNDED", "FAILED"] },
+        "publicAreaLabel": { "type": "string", "description": "Zona o barrio aproximado visible antes de aceptar (sin calle exacta)." },
+        "approximateLat": { "type": "number", "description": "Latitud redondeada para cálculo previo sin revelar dirección exacta." },
+        "approximateLng": { "type": "number", "description": "Longitud redondeada para cálculo previo sin revelar dirección exacta." },
+        "geohash": { "type": "string" },
+        "currentOfferBarberId": { "type": "string" },
+        "offerExpiresAt": { "type": "string", "format": "date-time" },
+        "offeredBarberIds": { "type": "array" },
+        "rejectedBarberIds": { "type": "array" },
+        "statusHistory": { "type": "array", "description": "Lista cronológica de cambios con status, changedBy, actorRole, note y timestamp." },
+        "cancellationReason": { "type": "string" },
+        "cancelledBy": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "serviceIds", "serviceMode", "status", "scheduledAt", "estimatedDurationMinutes", "subtotalCents", "homeFeeCents", "commissionCents", "totalCents", "currency", "paymentMethod", "paymentStatus", "publicAreaLabel", "approximateLat", "approximateLng", "geohash", "offeredBarberIds", "rejectedBarberIds", "statusHistory", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "BookingPrivateAddress": {
+      "title": "BookingPrivateAddress",
+      "description": "Dirección exacta y teléfono del cliente, accesible al barbero únicamente tras aceptar la reserva y mientras esté activa.",
+      "type": "object",
+      "properties": {
+        "exactAddress": { "type": "string" },
+        "streetNumber": { "type": "string" },
+        "floorDoor": { "type": "string" },
+        "postalCode": { "type": "string" },
+        "city": { "type": "string" },
+        "exactLat": { "type": "number" },
+        "exactLng": { "type": "number" },
+        "accessNotes": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["exactAddress", "postalCode", "city", "exactLat", "exactLng", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Valoración y comentario verificados de una reserva completada.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "barberId": { "type": "string" },
+        "rating": { "type": "integer", "description": "Puntuación entera del 1 al 5." },
+        "comment": { "type": "string" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "customerId", "barberId", "rating", "publicVisible", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Registro contable de pagos con tarjeta (Stripe Connect) y efectivo (sin almacenar PAN ni CVV).",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "barberId": { "type": "string" },
+        "method": { "type": "string", "enum": ["CARD", "CASH"] },
+        "status": { "type": "string", "enum": ["PENDING", "REQUIRES_ACTION", "SUCCEEDED", "CASH_PENDING", "CASH_CONFIRMED", "REFUNDED", "PARTIALLY_REFUNDED", "FAILED"] },
+        "amountCents": { "type": "integer" },
+        "commissionCents": { "type": "integer" },
+        "barberNetCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "stripePaymentIntentId": { "type": "string" },
+        "stripeChargeId": { "type": "string" },
+        "stripeTransferId": { "type": "string" },
+        "stripeRefundId": { "type": "string" },
+        "cashConfirmedBy": { "type": "string" },
+        "cashConfirmedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingId", "customerId", "barberId", "method", "status", "amountCents", "commissionCents", "barberNetCents", "currency", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Historial de notificaciones push y en aplicación por usuario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string", "enum": ["BOOKING_OFFER", "BOOKING_STATUS", "PAYMENT", "BARBER_APPROVAL", "SUPPORT", "SYSTEM"] },
+        "bookingId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "readAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Configuración global de comisiones, tarifas y parámetros operativos.",
+      "type": "object",
+      "properties": {
+        "platformCommissionBps": { "type": "integer", "description": "Comisión en puntos básicos (ej. 1500 = 15%)." },
+        "homeServiceFeeCents": { "type": "integer", "description": "Suplemento por desplazamiento a domicilio en céntimos." },
+        "offerTimeoutSeconds": { "type": "integer", "description": "Segundos antes de expirar una oferta a barbero." },
+        "maxDispatchAttempts": { "type": "integer", "description": "Máximo de barberos contactados antes de expirar reserva." },
+        "staleLocationMaxAgeSeconds": { "type": "integer", "description": "Antigüedad máxima permitida para posiciones GPS." },
+        "defaultCurrency": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platformCommissionBps", "homeServiceFeeCents", "offerTimeoutSeconds", "maxDispatchAttempts", "staleLocationMaxAgeSeconds", "defaultCurrency", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Incidencias y reclamaciones de clientes o barberos.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "category": { "type": "string", "enum": ["BOOKING", "PAYMENT", "SAFETY", "ACCOUNT", "OTHER"] },
+        "subject": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "subject", "description", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Registro inmutable de auditoría de operaciones sensibles generado exclusivamente desde el backend.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "metadata": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorRole", "action", "resourceType", "resourceId", "timestamp"]
+    },
+    "FavoriteBarber": {
+      "title": "FavoriteBarber",
+      "description": "Barbero guardado como favorito por el cliente.",
+      "type": "object",
+      "properties": {
+        "barberId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["barberId", "displayName", "createdAt"]
+    },
+    "SavedAddress": {
+      "title": "SavedAddress",
+      "description": "Dirección guardada del cliente en España para reservas a domicilio.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "exactAddress": { "type": "string" },
+        "floorDoor": { "type": "string" },
+        "postalCode": { "type": "string" },
+        "city": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accessNotes": { "type": "string" },
+        "primary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "exactAddress", "postalCode", "city", "latitude", "longitude", "primary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Perfiles privados de identidad, teléfono y rol del usuario."
+    },
+    "/users/{userId}/favorites/{barberId}": {
+      "schema": { "$ref": "#/entities/FavoriteBarber" },
+      "description": "Barberos favoritos guardados por el cliente."
+    },
+    "/users/{userId}/saved_addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/SavedAddress" },
+      "description": "Direcciones guardadas privadas del cliente en España."
+    },
+    "/barbers/{barberId}": {
+      "schema": { "$ref": "#/entities/Barber" },
+      "description": "Perfiles profesionales de barberos y estado de aprobación/disponibilidad."
+    },
+    "/barbers/{barberId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/BarberPrivatePayout" },
+      "description": "Información privada de Stripe Connect del barbero (solo lectura propietario/admin, escritura servidor)."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Establecimientos físicos de barbería con coordenadas y horarios."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Catálogo de servicios de cortes, barba, afeitado y tratamientos."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Reservas gestionadas exclusivamente mediante Cloud Functions atómicas."
+    },
+    "/bookings/{bookingId}/private/address": {
+      "schema": { "$ref": "#/entities/BookingPrivateAddress" },
+      "description": "Dirección exacta del cliente revelada únicamente al barbero aceptado mientras la reserva esté activa."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Valoraciones verificadas asociadas 1:1 con reservas completadas."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Operaciones de pago con tarjeta (webhooks verificados de Stripe) y efectivo."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Historial de notificaciones por usuario."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Configuración global de comisiones y tarifas de Mauri Barber."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Incidencias y reclamaciones de soporte."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Registro inmutable de auditoría de seguridad (solo lectura ADMIN, escritura exclusiva Admin SDK)."
+    }
+  }
+}

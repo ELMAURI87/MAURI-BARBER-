@@ -1,0 +1,62 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "barberLocations": {
+      ".indexOn": ["geohash", "updatedAt", "available"],
+      ".read": "auth != null",
+      "$barberId": {
+        ".read": "auth != null && (auth.uid === $barberId || auth.token.role === 'ADMIN' || (data.child('online').val() === true && data.child('available').val() === true && data.child('approvalStatus').val() === 'APPROVED'))",
+        ".write": "auth != null && (auth.token.role === 'ADMIN' || (auth.uid === $barberId && auth.token.role === 'BARBER' && auth.token.barberApproved === true))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['lat', 'lng', 'geohash', 'online', 'available', 'maxRadiusKm', 'approvalStatus', 'updatedAt']) && newData.child('online').val() === true && newData.child('available').isBoolean() && newData.child('approvalStatus').val() === 'APPROVED' && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('geohash').isString() && newData.child('geohash').val().length >= 4 && newData.child('geohash').val().length <= 12 && newData.child('maxRadiusKm').isNumber() && newData.child('maxRadiusKm').val() >= 1 && newData.child('maxRadiusKm').val() <= 50 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() <= now + 5000)",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "geohash": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 12" },
+        "heading": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 360" },
+        "speedMps": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "accuracyMeters": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" },
+        "online": { ".validate": "newData.isBoolean() && newData.val() === true" },
+        "available": { ".validate": "newData.isBoolean()" },
+        "approvalStatus": { ".validate": "newData.val() === 'APPROVED'" },
+        "maxRadiusKm": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50" },
+        "serviceModes": { ".validate": "true" },
+        "serviceIds": { ".validate": "true" },
+        "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 5000" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "customerLocations": {
+      "$bookingId": {
+        ".read": "auth != null && (auth.token.role === 'ADMIN' || root.child('activeBookingAccess').child($bookingId).child('customerId').val() === auth.uid || (root.child('activeBookingAccess').child($bookingId).child('barberId').val() === auth.uid && root.child('activeBookingAccess').child($bookingId).child('addressRevealed').val() === true && (root.child('activeBookingAccess').child($bookingId).child('status').val() === 'accepted' || root.child('activeBookingAccess').child($bookingId).child('status').val() === 'barber_en_route' || root.child('activeBookingAccess').child($bookingId).child('status').val() === 'arrived' || root.child('activeBookingAccess').child($bookingId).child('status').val() === 'in_service')))",
+        ".write": "auth != null && (auth.token.role === 'ADMIN' || root.child('activeBookingAccess').child($bookingId).child('customerId').val() === auth.uid)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['lat', 'lng', 'updatedAt']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() <= now + 5000)",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "accuracyMeters": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000" },
+        "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 5000" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "presence": {
+      "$userId": {
+        ".read": "auth != null && (auth.uid === $userId || auth.token.role === 'ADMIN')",
+        ".write": "auth != null && (auth.uid === $userId || auth.token.role === 'ADMIN')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['state', 'lastSeen']) && (newData.child('state').val() === 'online' || newData.child('state').val() === 'offline') && newData.child('lastSeen').isNumber())",
+        "state": { ".validate": "newData.val() === 'online' || newData.val() === 'offline'" },
+        "lastSeen": { ".validate": "newData.isNumber()" },
+        "role": { ".validate": "newData.val() === 'CUSTOMER' || newData.val() === 'BARBER' || newData.val() === 'ADMIN'" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "activeBookingAccess": {
+      "$bookingId": {
+        ".read": "auth != null && (auth.token.role === 'ADMIN' || data.child('customerId').val() === auth.uid || data.child('barberId').val() === auth.uid)",
+        ".write": false
+      }
+    }
+  }
+}

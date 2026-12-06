@@ -1,0 +1,704 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // PILLAR 0: GLOBAL DEFAULT-DENY SAFETY NET
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HARDENED PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidE164Phone(phone) {
+      return phone is string && phone.size() >= 8 && phone.size() <= 16 && phone.matches('^\\+[1-9][0-9]{6,14}$');
+    }
+
+    function isValidSpanishPostalCode(cp) {
+      return cp is string && cp.size() == 5 && cp.matches('^[0-5][0-9]{4}$');
+    }
+
+    // Admin resolution:
+    // 1. Authoritative Firestore /admins/{uid} document managed by Admin SDK
+    // 2. Backend-assigned Firebase Auth custom claim role == 'ADMIN'
+    // 3. Bootstrapped platform owner with verified email
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('role' in request.auth.token && request.auth.token.role == 'ADMIN') ||
+        (
+          'email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'mauricioflores87icloud@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP HELPERS)
+    // =========================================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'phoneVerified', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'phoneNumber', 'phoneVerified', 'displayName', 'email',
+          'photoUrl', 'role', 'active', 'locale', 'fcmTokens',
+          'gdprConsentAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.role in ['CUSTOMER', 'BARBER', 'ADMIN'] &&
+        data.phoneVerified is bool &&
+        data.active is bool &&
+        (!('phoneNumber' in data) || data.phoneNumber == null || isValidE164Phone(data.phoneNumber)) &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() >= 5 && data.email.size() <= 160)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 512)) &&
+        (!('locale' in data) || data.locale == null || (data.locale is string && data.locale.size() >= 2 && data.locale.size() <= 16)) &&
+        (!('fcmTokens' in data) || data.fcmTokens == null || (data.fcmTokens is list && data.fcmTokens.size() <= 5 && (data.fcmTokens.size() == 0 || (data.fcmTokens[0] is string && data.fcmTokens[0].size() <= 300)))) &&
+        (!('gdprConsentAt' in data) || data.gdprConsentAt == null || isValidTimestamp(data.gdprConsentAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBarber(data) {
+      return data.keys().hasAll([
+        'userId', 'displayName', 'approvalStatus', 'serviceIds', 'serviceModes',
+        'available', 'online', 'maxRadiusKm', 'ratingAvg', 'ratingCount',
+        'stripeOnboardingComplete', 'stripePayoutsEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'displayName', 'businessName', 'photoUrl', 'approvalStatus', 'bio',
+        'city', 'workZone', 'verificationNote', 'yearsExperience', 'serviceIds', 'serviceModes',
+        'shopId', 'available', 'online', 'availabilityPaused', 'maxRadiusKm', 'baseLat', 'baseLng', 'geohash',
+        'ratingAvg', 'ratingCount', 'stripeOnboardingComplete', 'stripePayoutsEnabled',
+        'activeBookingId', 'portfolioUrls', 'startingPriceCents',
+        'customServicePrices', 'customServiceDurations', 'weeklySchedule',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+      (!('businessName' in data) || data.businessName == null || (data.businessName is string && data.businessName.size() <= 100)) &&
+      data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] &&
+      (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 512)) &&
+      (!('bio' in data) || data.bio == null || (data.bio is string && data.bio.size() <= 500)) &&
+      (!('city' in data) || data.city == null || (data.city is string && data.city.size() <= 80)) &&
+      (!('workZone' in data) || data.workZone == null || (data.workZone is string && data.workZone.size() <= 120)) &&
+      (!('verificationNote' in data) || data.verificationNote == null || (data.verificationNote is string && data.verificationNote.size() <= 400)) &&
+      (!('yearsExperience' in data) || data.yearsExperience == null || (data.yearsExperience is int && data.yearsExperience >= 0 && data.yearsExperience <= 70)) &&
+      (!('portfolioUrls' in data) || data.portfolioUrls == null || (data.portfolioUrls is list && data.portfolioUrls.size() <= 12 && (data.portfolioUrls.size() == 0 || (data.portfolioUrls[0] is string && data.portfolioUrls[0].size() <= 512)))) &&
+      (!('startingPriceCents' in data) || data.startingPriceCents == null || (data.startingPriceCents is int && data.startingPriceCents >= 0 && data.startingPriceCents <= 100000)) &&
+      (!('customServicePrices' in data) || data.customServicePrices == null || data.customServicePrices is map) &&
+      (!('customServiceDurations' in data) || data.customServiceDurations == null || data.customServiceDurations is map) &&
+      (!('weeklySchedule' in data) || data.weeklySchedule == null || data.weeklySchedule is map) &&
+      (!('availabilityPaused' in data) || data.availabilityPaused == null || data.availabilityPaused is bool) &&
+      data.serviceIds is list && data.serviceIds.size() <= 30 && (data.serviceIds.size() == 0 || (data.serviceIds[0] is string && data.serviceIds[0].size() <= 64)) &&
+      data.serviceModes is list && data.serviceModes.size() >= 1 && data.serviceModes.size() <= 2 && data.serviceModes.hasOnly(['HOME', 'SHOP']) &&
+      (!('shopId' in data) || data.shopId == null || isValidId(data.shopId)) &&
+      data.available is bool &&
+      data.online is bool &&
+      data.maxRadiusKm is number && data.maxRadiusKm >= 1 && data.maxRadiusKm <= 50 &&
+      (!('baseLat' in data) || data.baseLat == null || (data.baseLat is number && data.baseLat >= -90 && data.baseLat <= 90)) &&
+      (!('baseLng' in data) || data.baseLng == null || (data.baseLng is number && data.baseLng >= -180 && data.baseLng <= 180)) &&
+      (!('geohash' in data) || data.geohash == null || (data.geohash is string && data.geohash.size() <= 16)) &&
+      data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+      data.ratingCount is int && data.ratingCount >= 0 &&
+      data.stripeOnboardingComplete is bool &&
+      data.stripePayoutsEnabled is bool &&
+      (!('activeBookingId' in data) || data.activeBookingId == null || isValidId(data.activeBookingId)) &&
+      isValidTimestamp(data.createdAt) &&
+      isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlockedSlot(data) {
+      return data.keys().hasAll(['startAt', 'endAt', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['startAt', 'endAt', 'reason', 'createdAt']) &&
+        data.startAt is timestamp &&
+        data.endAt is timestamp &&
+        data.endAt > data.startAt &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 140 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidShop(data) {
+      return data.keys().hasAll([
+        'ownerBarberId', 'name', 'address', 'city', 'postalCode', 'countryCode',
+        'latitude', 'longitude', 'geohash', 'active', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerBarberId', 'name', 'address', 'city', 'postalCode', 'countryCode',
+        'latitude', 'longitude', 'geohash', 'phoneNumber', 'openingHours',
+        'active', 'verified', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerBarberId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+      data.address is string && data.address.size() >= 5 && data.address.size() <= 200 &&
+      data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+      isValidSpanishPostalCode(data.postalCode) &&
+      data.countryCode == 'ES' &&
+      data.latitude is number && data.latitude >= 27.0 && data.latitude <= 44.5 &&
+      data.longitude is number && data.longitude >= -19.0 && data.longitude <= 5.0 &&
+      data.geohash is string && data.geohash.size() >= 4 && data.geohash.size() <= 16 &&
+      (!('phoneNumber' in data) || data.phoneNumber == null || isValidE164Phone(data.phoneNumber)) &&
+      (!('openingHours' in data) || data.openingHours == null || data.openingHours is map) &&
+      data.active is bool &&
+      data.verified is bool &&
+      isValidTimestamp(data.createdAt) &&
+      isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'name', 'category', 'durationMinutes', 'basePriceCents',
+        'currency', 'allowedModes', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'category', 'description', 'durationMinutes', 'basePriceCents',
+        'currency', 'allowedModes', 'active', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.category in ['HAIRCUT', 'BEARD', 'SHAVE', 'TREATMENT', 'COMBO'] &&
+      (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 400)) &&
+      data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+      data.basePriceCents is int && data.basePriceCents >= 100 && data.basePriceCents <= 100000 &&
+      data.currency == 'EUR' &&
+      data.allowedModes is list && data.allowedModes.size() >= 1 && data.allowedModes.size() <= 2 && data.allowedModes.hasOnly(['HOME', 'SHOP']) &&
+      data.active is bool &&
+      isValidTimestamp(data.createdAt) &&
+      isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+        'bookingId', 'customerId', 'barberId', 'rating', 'publicVisible', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'bookingId', 'customerId', 'barberId', 'rating', 'comment', 'publicVisible', 'createdAt'
+      ]) &&
+      isValidId(data.bookingId) &&
+      isValidId(data.customerId) &&
+      isValidId(data.barberId) &&
+      data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+      (!('comment' in data) || data.comment == null || (data.comment is string && data.comment.size() <= 600)) &&
+      data.publicVisible is bool &&
+      isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'body', 'type', 'read', 'createdAt']) &&
+      data.keys().hasOnly(['userId', 'title', 'body', 'type', 'bookingId', 'read', 'readAt', 'createdAt']) &&
+      isValidId(data.userId) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+      data.type in ['BOOKING_OFFER', 'BOOKING_STATUS', 'PAYMENT', 'BARBER_APPROVAL', 'SUPPORT', 'SYSTEM'] &&
+      (!('bookingId' in data) || data.bookingId == null || isValidId(data.bookingId)) &&
+      data.read is bool &&
+      (!('readAt' in data) || data.readAt == null || isValidTimestamp(data.readAt)) &&
+      isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'platformCommissionBps', 'homeServiceFeeCents', 'offerTimeoutSeconds',
+        'maxDispatchAttempts', 'staleLocationMaxAgeSeconds', 'defaultCurrency', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'platformCommissionBps', 'homeServiceFeeCents', 'offerTimeoutSeconds',
+        'maxDispatchAttempts', 'staleLocationMaxAgeSeconds', 'defaultCurrency',
+        'supportEmail', 'minServicePriceCents', 'maxRadiusKm', 'availableCities',
+        'coverageZones', 'operatingHours', 'cancellationPolicyText',
+        'bookingPolicyText', 'legalTermsText', 'privacyPolicyText',
+        'promotions', 'notificationTemplates', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.platformCommissionBps is int && data.platformCommissionBps >= 0 && data.platformCommissionBps <= 5000 &&
+      data.homeServiceFeeCents is int && data.homeServiceFeeCents >= 0 && data.homeServiceFeeCents <= 10000 &&
+      data.offerTimeoutSeconds is int && data.offerTimeoutSeconds >= 15 && data.offerTimeoutSeconds <= 300 &&
+      data.maxDispatchAttempts is int && data.maxDispatchAttempts >= 1 && data.maxDispatchAttempts <= 20 &&
+      data.staleLocationMaxAgeSeconds is int && data.staleLocationMaxAgeSeconds >= 30 && data.staleLocationMaxAgeSeconds <= 900 &&
+      data.defaultCurrency == 'EUR' &&
+      (!('supportEmail' in data) || data.supportEmail == null || (data.supportEmail is string && data.supportEmail.size() <= 160)) &&
+      (!('minServicePriceCents' in data) || data.minServicePriceCents == null || (data.minServicePriceCents is int && data.minServicePriceCents >= 100 && data.minServicePriceCents <= 50000)) &&
+      (!('maxRadiusKm' in data) || data.maxRadiusKm == null || (data.maxRadiusKm is int && data.maxRadiusKm >= 1 && data.maxRadiusKm <= 50)) &&
+      (!('availableCities' in data) || data.availableCities == null || (data.availableCities is list && data.availableCities.size() <= 50)) &&
+      (!('coverageZones' in data) || data.coverageZones == null || (data.coverageZones is list && data.coverageZones.size() <= 100)) &&
+      (!('operatingHours' in data) || data.operatingHours == null || (data.operatingHours is string && data.operatingHours.size() <= 160)) &&
+      (!('cancellationPolicyText' in data) || data.cancellationPolicyText == null || (data.cancellationPolicyText is string && data.cancellationPolicyText.size() <= 2000)) &&
+      (!('bookingPolicyText' in data) || data.bookingPolicyText == null || (data.bookingPolicyText is string && data.bookingPolicyText.size() <= 2000)) &&
+      (!('legalTermsText' in data) || data.legalTermsText == null || (data.legalTermsText is string && data.legalTermsText.size() <= 4000)) &&
+      (!('privacyPolicyText' in data) || data.privacyPolicyText == null || (data.privacyPolicyText is string && data.privacyPolicyText.size() <= 4000)) &&
+      (!('promotions' in data) || data.promotions == null || (data.promotions is list && data.promotions.size() <= 30)) &&
+      (!('notificationTemplates' in data) || data.notificationTemplates == null || data.notificationTemplates is map) &&
+      (!('updatedBy' in data) || data.updatedBy == null || isValidId(data.updatedBy)) &&
+      isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+        'userId', 'category', 'subject', 'description', 'status', 'priority', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'bookingId', 'category', 'issueSubtype', 'subject', 'description',
+        'status', 'priority', 'assignedTo', 'adminNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.userId) &&
+      (!('bookingId' in data) || data.bookingId == null || isValidId(data.bookingId)) &&
+      data.category in ['BOOKING', 'PAYMENT', 'SAFETY', 'ACCOUNT', 'OTHER'] &&
+      (!('issueSubtype' in data) || data.issueSubtype == null || (data.issueSubtype is string && data.issueSubtype.size() <= 80)) &&
+      data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+      data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+      data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] &&
+      data.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
+      (!('assignedTo' in data) || data.assignedTo == null || (data.assignedTo is string && data.assignedTo.size() <= 120)) &&
+      (!('adminNotes' in data) || data.adminNotes == null || (data.adminNotes is string && data.adminNotes.size() <= 2000)) &&
+      isValidTimestamp(data.createdAt) &&
+      isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFavoriteBarber(data) {
+      return data.keys().hasAll(['barberId', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['barberId', 'displayName', 'photoUrl', 'createdAt']) &&
+        isValidId(data.barberId) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 512)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSavedAddress(data) {
+      return data.keys().hasAll(['label', 'exactAddress', 'postalCode', 'city', 'latitude', 'longitude', 'primary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['label', 'exactAddress', 'floorDoor', 'postalCode', 'city', 'latitude', 'longitude', 'accessNotes', 'primary', 'createdAt', 'updatedAt']) &&
+        data.label is string && data.label.size() >= 2 && data.label.size() <= 40 &&
+        data.exactAddress is string && data.exactAddress.size() >= 5 && data.exactAddress.size() <= 200 &&
+        (!('floorDoor' in data) || data.floorDoor == null || (data.floorDoor is string && data.floorDoor.size() <= 40)) &&
+        isValidSpanishPostalCode(data.postalCode) &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.latitude is number && data.latitude >= 27.0 && data.latitude <= 44.5 &&
+        data.longitude is number && data.longitude >= -19.0 && data.longitude <= 5.0 &&
+        (!('accessNotes' in data) || data.accessNotes == null || (data.accessNotes is string && data.accessNotes.size() <= 300)) &&
+        data.primary is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isPhoneVerifiedByToken(data) {
+      return data.phoneVerified == false || (
+        'phone_number' in request.auth.token &&
+        'phoneNumber' in data &&
+        data.phoneNumber == request.auth.token.phone_number
+      );
+    }
+
+    // =========================================================================
+    // 1. USERS (STRICT PII ISOLATION & ANTI-PRIVILEGE-ESCALATION)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      // Users can never self-assign ADMIN or forge phoneVerified=true without SMS token claim
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role in ['CUSTOMER', 'BARBER'] &&
+        isPhoneVerifiedByToken(incoming()) &&
+        incoming().active == true;
+
+      // Action-based update: profile fields only; role/active immutable for non-admin;
+      // phoneVerified may only become true if Firebase Phone Auth verified that exact phone_number.
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) && (
+          isAdmin() || (
+            request.auth.uid == userId &&
+            incoming().uid == existing().uid &&
+            incoming().role == existing().role &&
+            isPhoneVerifiedByToken(incoming()) &&
+            incoming().active == existing().active &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phoneNumber', 'phoneVerified', 'photoUrl', 'locale', 'fcmTokens', 'gdprConsentAt', 'updatedAt'
+            ])
+          )
+        );
+
+      // Account erasure must run via deleteUserAccount Cloud Function (GDPR cascade)
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // User-scoped favorite barbers
+      match /favorites/{barberId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(barberId) && (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(barberId) &&
+          request.auth.uid == userId &&
+          isValidFavoriteBarber(incoming()) &&
+          incoming().barberId == barberId;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(barberId) && (request.auth.uid == userId || isAdmin());
+      }
+
+      // User-scoped saved Spanish service addresses (strict PII isolation)
+      match /saved_addresses/{addressId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(addressId) && (request.auth.uid == userId || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(addressId) &&
+          request.auth.uid == userId &&
+          isValidSavedAddress(incoming());
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(addressId) &&
+          request.auth.uid == userId &&
+          isValidSavedAddress(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'exactAddress', 'floorDoor', 'postalCode', 'city',
+            'latitude', 'longitude', 'accessNotes', 'primary', 'updatedAt'
+          ]);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(addressId) && (request.auth.uid == userId || isAdmin());
+      }
+    }
+
+    // =========================================================================
+    // 2. BARBERS (APPROVAL GATING + SPLIT PRIVATE PAYOUT SUBCOLLECTION)
+    // =========================================================================
+    match /barbers/{barberId} {
+      allow get: if isSignedIn() && isValidId(barberId) && (
+        existing().approvalStatus == 'APPROVED' ||
+        request.auth.uid == barberId ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.approvalStatus == 'APPROVED' ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // New barbers ALWAYS begin in PENDING, offline, unavailable, zero rating
+      allow create: if isSignedIn() &&
+        isValidId(barberId) &&
+        request.auth.uid == barberId &&
+        isValidBarber(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().approvalStatus == 'PENDING' &&
+        incoming().available == false &&
+        incoming().online == false &&
+        incoming().stripeOnboardingComplete == false &&
+        incoming().stripePayoutsEnabled == false &&
+        incoming().ratingAvg == 0 &&
+        incoming().ratingCount == 0 &&
+        !('activeBookingId' in incoming());
+
+      // Availability, approvalStatus, Stripe flags, ratings, and activeBookingId are server-controlled
+      allow update: if isSignedIn() &&
+        isValidId(barberId) &&
+        isValidBarber(incoming()) && (
+          isAdmin() || (
+            request.auth.uid == barberId &&
+            incoming().userId == existing().userId &&
+            incoming().approvalStatus == existing().approvalStatus &&
+            incoming().available == existing().available &&
+            incoming().online == existing().online &&
+            incoming().ratingAvg == existing().ratingAvg &&
+            incoming().ratingCount == existing().ratingCount &&
+            incoming().stripeOnboardingComplete == existing().stripeOnboardingComplete &&
+            incoming().stripePayoutsEnabled == existing().stripePayoutsEnabled &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'businessName', 'photoUrl', 'bio', 'city', 'workZone',
+              'verificationNote', 'yearsExperience', 'serviceIds', 'serviceModes',
+              'shopId', 'maxRadiusKm', 'baseLat', 'baseLng', 'geohash',
+              'portfolioUrls', 'startingPriceCents', 'customServicePrices',
+              'customServiceDurations', 'weeklySchedule', 'availabilityPaused', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(barberId);
+
+      // Private Stripe Connect & payout metadata isolated from public discovery
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(barberId) && isValidId(docId) && (
+          request.auth.uid == barberId || isAdmin()
+        );
+        allow list, create, update, delete: if false;
+      }
+
+      // Barber agenda blocked time slots (strictly owner & admin managed to prevent overlaps)
+      match /blocked_slots/{slotId} {
+        allow get: if isSignedIn() && isValidId(barberId) && isValidId(slotId) && (
+          request.auth.uid == barberId || isAdmin()
+        );
+        allow list: if isSignedIn() && isValidId(barberId) && (
+          request.auth.uid == barberId || isAdmin()
+        );
+        allow create: if isSignedIn() &&
+          isValidId(barberId) &&
+          isValidId(slotId) &&
+          request.auth.uid == barberId &&
+          isValidBlockedSlot(incoming());
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(barberId) && isValidId(slotId) && (
+          request.auth.uid == barberId || isAdmin()
+        );
+      }
+    }
+
+    // =========================================================================
+    // 3. SHOPS
+    // =========================================================================
+    match /shops/{shopId} {
+      allow get: if isSignedIn() && isValidId(shopId) && (
+        existing().active == true || existing().ownerBarberId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.active == true || resource.data.ownerBarberId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(shopId) &&
+        isValidShop(incoming()) &&
+        incoming().ownerBarberId == request.auth.uid &&
+        incoming().verified == false &&
+        exists(/databases/$(database)/documents/barbers/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+        isValidId(shopId) &&
+        isValidShop(incoming()) && (
+          isAdmin() || (
+            existing().ownerBarberId == request.auth.uid &&
+            incoming().ownerBarberId == existing().ownerBarberId &&
+            incoming().verified == existing().verified &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'address', 'city', 'postalCode', 'latitude', 'longitude',
+              'geohash', 'phoneNumber', 'openingHours', 'active', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(shopId);
+    }
+
+    // =========================================================================
+    // 4. SERVICES CATALOG
+    // =========================================================================
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create, update: if isAdmin() && isValidId(serviceId) && isValidService(incoming());
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // =========================================================================
+    // 5. BOOKINGS (SERVER-AUTHORITATIVE STATE MACHINE + PRIVATE ADDRESS GATE)
+    // =========================================================================
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (
+        existing().customerId == request.auth.uid ||
+        existing().barberId == request.auth.uid ||
+        existing().currentOfferBarberId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.barberId == request.auth.uid ||
+        resource.data.currentOfferBarberId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // All booking writes occur strictly via transactional Cloud Functions v2
+      allow create, update, delete: if false;
+
+      // Exact customer address is ONLY revealed to the assigned barber AFTER acceptance
+      // and ONLY while the booking is active (data minimization / GDPR)
+      match /private/address {
+        allow get: if isSignedIn() && isValidId(bookingId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/bookings/$(bookingId)).data.customerId == request.auth.uid ||
+          (
+            get(/databases/$(database)/documents/bookings/$(bookingId)).data.barberId == request.auth.uid &&
+            get(/databases/$(database)/documents/bookings/$(bookingId)).data.status in [
+              'accepted', 'barber_en_route', 'arrived', 'in_service'
+            ]
+          )
+        );
+        allow list, create, update, delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // 6. REVIEWS (1:1 WITH COMPLETED BOOKING)
+    // =========================================================================
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && (
+        existing().publicVisible == true ||
+        existing().customerId == request.auth.uid ||
+        existing().barberId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.publicVisible == true ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.barberId == request.auth.uid ||
+        isAdmin()
+      );
+
+      // reviewId MUST equal bookingId to enforce 1 review per completed booking
+      allow create: if isSignedIn() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        reviewId == incoming().bookingId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().publicVisible == true &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.barberId == incoming().barberId &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'completed';
+
+      allow update: if isAdmin() && isValidId(reviewId) && isValidReview(incoming());
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // =========================================================================
+    // 7. PAYMENTS (SERVER / STRIPE WEBHOOK AUTHORITATIVE ONLY)
+    // =========================================================================
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (
+        existing().customerId == request.auth.uid ||
+        existing().barberId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.barberId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // 8. NOTIFICATIONS
+    // =========================================================================
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow create: if false;
+      allow update: if isSignedIn() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().userId == existing().userId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().read == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(notificationId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // =========================================================================
+    // 9. SETTINGS (PLATFORM COMMISSIONS & FEES)
+    // =========================================================================
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidSettings(incoming());
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 10. SUPPORT TICKETS (TERMINAL STATE LOCKING)
+    // =========================================================================
+    match /support_tickets/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && (
+        existing().userId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        !('adminNotes' in incoming()) &&
+        !('assignedTo' in incoming());
+
+      // Terminal state locking: CLOSED/RESOLVED tickets cannot be mutated by non-admins
+      allow update: if isSignedIn() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming()) && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            !(existing().status in ['RESOLVED', 'CLOSED']) &&
+            incoming().userId == existing().userId &&
+            incoming().status == existing().status &&
+            incoming().priority == existing().priority &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // =========================================================================
+    // 11. SECURITY & GOVERNANCE COLLECTIONS (ADMIN SDK EXCLUSIVE WRITES)
+    // =========================================================================
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /rate_limits/{bucketId} {
+      allow read, write: if false;
+    }
+
+    match /idempotency_keys/{keyId} {
+      allow read, write: if false;
+    }
+  }
+}

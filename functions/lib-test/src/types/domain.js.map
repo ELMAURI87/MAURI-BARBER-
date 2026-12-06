@@ -1,0 +1,1 @@
+{"version":3,"file":"domain.js","sourceRoot":"","sources":["../../../src/types/domain.ts"],"names":[],"mappings":";;;AA6Da,QAAA,yBAAyB,GAAqB;IACzD,qBAAqB,EAAE,IAAI,EAAE,MAAM;IACnC,mBAAmB,EAAE,GAAG,EAAE,WAAW;IACrC,mBAAmB,EAAE,EAAE;IACvB,mBAAmB,EAAE,CAAC;IACtB,0BAA0B,EAAE,GAAG;IAC/B,eAAe,EAAE,KAAK;IACtB,YAAY,EAAE,wBAAwB;CACvC,CAAC"}

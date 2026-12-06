@@ -1,0 +1,73 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.role == 'ADMIN' ||
+        (request.auth.token.email == 'mauricioflores87icloud@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidImage(maxMb) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= maxMb * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isValidDocumentOrImage(maxMb) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= maxMb * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/(jpeg|png|webp)') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // User profile avatars (authenticated read, owner write, <= 5MB image)
+    match /users/{userId}/avatar/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidImage(5);
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Barber public portfolio images (authenticated read, owner write, <= 10MB image)
+    match /barbers/{barberId}/portfolio/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.uid == barberId || isAdmin()) && isValidImage(10);
+      allow delete: if isSignedIn() && (request.auth.uid == barberId || isAdmin());
+    }
+
+    // Barber private verification documents (DNI/NIE/Autónomo) - strict PII protection
+    match /barbers/{barberId}/verification/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == barberId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == barberId || isAdmin()) && isValidDocumentOrImage(10);
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == barberId);
+    }
+
+    // Barbershop photos
+    match /shops/{shopId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (request.auth.token.role == 'BARBER' || isAdmin()) && isValidImage(10);
+      allow delete: if isAdmin();
+    }
+
+    // Support ticket attachments (strictly owner & admin)
+    match /support_tickets/{userId}/{ticketId}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && isValidDocumentOrImage(10);
+      allow delete: if isAdmin();
+    }
+  }
+}
