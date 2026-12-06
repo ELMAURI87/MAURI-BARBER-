@@ -229,6 +229,14 @@ class ProRepository(private val context: Context) {
         uid: String,
         updates: Map<String, Any?>
     ): Result<Unit> = runCatching {
+        require(uid.isNotBlank()) { "Identificador profesional no válido." }
+        val allowed = setOf(
+            "displayName", "businessName", "photoUrl", "bio", "city", "workZone",
+            "verificationNote", "yearsExperience", "serviceIds", "serviceModes", "shopId",
+            "maxRadiusKm", "portfolioUrls", "startingPriceCents", "customServicePrices",
+            "customServiceDurations", "weeklySchedule", "availabilityPaused"
+        )
+        require(updates.keys.all { it in allowed }) { "El perfil contiene campos protegidos." }
         val withTs = updates.toMutableMap()
         withTs["updatedAt"] = Timestamp.now()
         db.collection("barbers").document(uid).update(withTs).await()

@@ -73,7 +73,6 @@ data class ProUiState(
     val verificationId: String? = null,
     val isSendingSms: Boolean = false,
     val isVerifyingOtp: Boolean = false,
-    val isGoogleSigningIn: Boolean = false,
     val authError: String? = null,
     // Operation spinners & messages
     val isSubmittingRegistration: Boolean = false,
@@ -97,7 +96,7 @@ data class ProUiState(
 
 class ProAppViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val authManager = ProAuthManager(application)
+    private val authManager = ProAuthManager()
     private val repository = ProRepository(application)
     private val backendClient = ProBackendClient()
     private val rtdbRepo = ProRealtimeLocationRepo()
@@ -349,19 +348,6 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
 
     fun resetSmsFlow() {
         _uiState.update { it.copy(verificationId = null, authError = null) }
-    }
-
-    fun signInWithGoogle(activity: Activity) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isGoogleSigningIn = true, authError = null) }
-            authManager.signInWithGoogle(activity)
-                .onFailure { err ->
-                    _uiState.update { it.copy(isGoogleSigningIn = false, authError = err.message) }
-                }
-                .onSuccess {
-                    _uiState.update { it.copy(isGoogleSigningIn = false, authError = null) }
-                }
-        }
     }
 
     fun signOut() {

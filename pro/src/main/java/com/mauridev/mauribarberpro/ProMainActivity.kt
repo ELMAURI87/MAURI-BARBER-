@@ -123,20 +123,18 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
         return
     }
 
-    // 2. Unauthenticated -> Phone Auth SMS + Google fallback
+    // 2. Unauthenticated -> Phone Auth SMS + OTP
     if (state.currentUser == null) {
         ProAuthScreen(
             dialCode = state.dialCode,
             isSendingSms = state.isSendingSms,
             isVerifyingOtp = state.isVerifyingOtp,
-            isGoogleSigningIn = state.isGoogleSigningIn,
             verificationId = state.verificationId,
             errorMessage = state.authError,
             onDialCodeChange = viewModel::onDialCodeChange,
             onSendSms = viewModel::sendSmsVerification,
             onVerifyOtp = viewModel::verifySmsOtp,
-            onResetOtp = viewModel::resetSmsFlow,
-            onGoogleSignIn = viewModel::signInWithGoogle
+            onResetOtp = viewModel::resetSmsFlow
         )
         return
     }

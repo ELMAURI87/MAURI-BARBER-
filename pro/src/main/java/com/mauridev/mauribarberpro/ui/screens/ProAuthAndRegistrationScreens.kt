@@ -52,10 +52,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -74,7 +72,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -97,14 +94,12 @@ fun ProAuthScreen(
     dialCode: String,
     isSendingSms: Boolean,
     isVerifyingOtp: Boolean,
-    isGoogleSigningIn: Boolean,
     verificationId: String?,
     errorMessage: String?,
     onDialCodeChange: (String) -> Unit,
     onSendSms: (Activity, String) -> Unit,
     onVerifyOtp: (String) -> Unit,
     onResetOtp: () -> Unit,
-    onGoogleSignIn: (Activity) -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -197,33 +192,11 @@ fun ProAuthScreen(
                         }
 
                         if (verificationId == null) {
-                            Button(
-                                onClick = { if (activity != null) onGoogleSignIn(activity) },
-                                enabled = !isGoogleSigningIn && !isSendingSms && !isVerifyingOtp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .testTag("pro_google_signin_primary_button")
-                            ) {
-                                if (isGoogleSigningIn) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
-                                        color = ProObsidian
-                                    )
-                                } else {
-                                    Text("Continuar con Google", fontWeight = FontWeight.Bold)
-                                }
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
                             Text(
-                                text = "O accede con tu teléfono por SMS",
+                                text = "Accede exclusivamente con tu teléfono por SMS",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(DIAL_CODES) { code ->
                                     FilterChip(
@@ -233,7 +206,6 @@ fun ProAuthScreen(
                                     )
                                 }
                             }
-
                             OutlinedTextField(
                                 value = phoneDigits,
                                 onValueChange = { phoneDigits = it.filter { c -> c.isDigit() || c == ' ' }.take(15) },
@@ -241,11 +213,8 @@ fun ProAuthScreen(
                                 placeholder = { Text("612 345 678") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pro_phone_input")
+                                modifier = Modifier.fillMaxWidth().testTag("pro_phone_input")
                             )
-
                             Button(
                                 onClick = {
                                     val e164 = ProDomainLogic.buildE164Phone(dialCode, phoneDigits)
@@ -254,17 +223,10 @@ fun ProAuthScreen(
                                 enabled = !isSendingSms && ProDomainLogic.isValidE164Phone(
                                     ProDomainLogic.buildE164Phone(dialCode, phoneDigits)
                                 ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .testTag("pro_send_sms_button")
+                                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("pro_send_sms_button")
                             ) {
                                 if (isSendingSms) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
-                                        color = ProObsidian
-                                    )
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = ProObsidian)
                                 } else {
                                     Icon(Icons.Filled.Sms, contentDescription = null)
                                     Spacer(Modifier.width(10.dp))
@@ -283,37 +245,23 @@ fun ProAuthScreen(
                                 label = { Text("Código de verificación (6 dígitos)") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pro_otp_input")
+                                modifier = Modifier.fillMaxWidth().testTag("pro_otp_input")
                             )
                             Button(
                                 onClick = { onVerifyOtp(otpCode) },
                                 enabled = !isVerifyingOtp && ProDomainLogic.isValidOtpCode(otpCode),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .testTag("pro_verify_otp_button")
+                                modifier = Modifier.fillMaxWidth().height(56.dp).testTag("pro_verify_otp_button")
                             ) {
                                 if (isVerifyingOtp) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
-                                        color = ProObsidian
-                                    )
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = ProObsidian)
                                 } else {
                                     Text("Verificar y entrar")
                                 }
                             }
                             TextButton(
-                                onClick = {
-                                    otpCode = ""
-                                    onResetOtp()
-                                },
+                                onClick = { otpCode = ""; onResetOtp() },
                                 modifier = Modifier.align(Alignment.End)
-                            ) {
-                                Text("Cambiar número")
-                            }
+                            ) { Text("Cambiar número") }
                         }
 
                         if (!errorMessage.isNullOrBlank()) {
@@ -321,52 +269,12 @@ fun ProAuthScreen(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 shape = MaterialTheme.shapes.small
                             ) {
-                                Column(
+                                Text(
+                                    text = errorMessage,
                                     modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(
-                                        text = errorMessage,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    if (activity != null &&
-                                        (errorMessage.contains("17006") ||
-                                            errorMessage.contains("reCAPTCHA", ignoreCase = true) ||
-                                            errorMessage.contains("Google", ignoreCase = true))
-                                    ) {
-                                        Button(
-                                            onClick = { onGoogleSignIn(activity) },
-                                            enabled = !isGoogleSigningIn && !isSendingSms && !isVerifyingOtp,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(48.dp)
-                                                .testTag("pro_error_google_fallback_button")
-                                        ) {
-                                            Text("Entrar ahora con Google")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                        OutlinedButton(
-                            onClick = { if (activity != null) onGoogleSignIn(activity) },
-                            enabled = !isGoogleSigningIn && !isSendingSms && !isVerifyingOtp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .testTag("pro_google_signin_button")
-                        ) {
-                            if (isGoogleSigningIn) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodyMedium
                                 )
-                            } else {
-                                Text("Continuar con Google")
                             }
                         }
                     }
