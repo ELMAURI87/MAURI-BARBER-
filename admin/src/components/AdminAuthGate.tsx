@@ -6,7 +6,6 @@ import {
 } from "firebase/auth";
 import {
   AlertTriangle,
-  FlaskConical,
   Lock,
   LogIn,
   ShieldAlert,
@@ -22,7 +21,6 @@ interface AdminAuthGateProps {
   firebaseServices: FirebaseServices | null;
   verifying: boolean;
   deniedMessage: string | null;
-  onEnterDemo: () => void;
   onSignOutDenied: () => void;
 }
 
@@ -35,7 +33,6 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
   firebaseServices,
   verifying,
   deniedMessage,
-  onEnterDemo,
   onSignOutDenied,
 }) => {
   const [email, setEmail] = useState("");
@@ -242,23 +239,6 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
           </>
         )}
 
-        <div className="divider" />
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-amber"
-            style={{ width: "100%" }}
-            onClick={onEnterDemo}
-          >
-            <FlaskConical size={16} />
-            Abrir Entorno DEMO (datos aislados)
-          </button>
-          <span style={{ fontSize: 11.5, color: "var(--text-muted)", textAlign: "center" }}>
-            El modo producción nunca muestra estadísticas inventadas. El entorno DEMO está
-            separado y claramente identificado.
-          </span>
-        </div>
       </div>
     </div>
   );

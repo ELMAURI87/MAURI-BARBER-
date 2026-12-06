@@ -575,10 +575,6 @@ export const App: React.FC = () => {
         firebaseServices={firebaseServices}
         verifying={verifying}
         deniedMessage={deniedMessage}
-        onEnterDemo={() => {
-          setDemoSnapshot(createDemoSnapshot());
-          setIsDemoMode(true);
-        }}
         onSignOutDenied={handleSignOut}
       />
     );
