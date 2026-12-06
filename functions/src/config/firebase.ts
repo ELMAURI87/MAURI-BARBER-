@@ -41,16 +41,20 @@ export function createStripeClient(): Stripe {
 
 export function getGoogleRoutesApiKey(): string {
   try {
-    return GOOGLE_ROUTES_API_KEY.value() || process.env.GOOGLE_ROUTES_API_KEY || "";
+    const raw = GOOGLE_ROUTES_API_KEY.value() || process.env.GOOGLE_ROUTES_API_KEY || "";
+    return raw === "DISABLED" ? "" : raw;
   } catch {
-    return process.env.GOOGLE_ROUTES_API_KEY || "";
+    const raw = process.env.GOOGLE_ROUTES_API_KEY || "";
+    return raw === "DISABLED" ? "" : raw;
   }
 }
 
 export function getStripeWebhookSecret(): string {
   try {
-    return STRIPE_WEBHOOK_SECRET.value() || process.env.STRIPE_WEBHOOK_SECRET || "";
+    const raw = STRIPE_WEBHOOK_SECRET.value() || process.env.STRIPE_WEBHOOK_SECRET || "";
+    return raw === "DISABLED" ? "" : raw;
   } catch {
-    return process.env.STRIPE_WEBHOOK_SECRET || "";
+    const raw = process.env.STRIPE_WEBHOOK_SECRET || "";
+    return raw === "DISABLED" ? "" : raw;
   }
 }

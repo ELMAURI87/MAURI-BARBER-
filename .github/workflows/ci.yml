@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FIREBASE_CLIENT_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON }}
+      ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,7 +27,12 @@ jobs:
           accept-android-sdk-licenses: true
       - uses: gradle/actions/setup-gradle@v4
       - name: Crear keystore debug reproducible
-        run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          else
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Inyectar configuración Firebase Cliente desde Secret
         if: ${{ env.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON != '' }}
         env:
@@ -46,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FIREBASE_PRO_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_PRO_GOOGLE_SERVICES_JSON }}
+      ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -58,7 +65,12 @@ jobs:
           accept-android-sdk-licenses: true
       - uses: gradle/actions/setup-gradle@v4
       - name: Crear keystore debug reproducible
-        run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          else
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Inyectar configuración Firebase PRO desde Secret
         if: ${{ env.FIREBASE_PRO_GOOGLE_SERVICES_JSON != '' }}
         env:

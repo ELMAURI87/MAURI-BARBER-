@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
 } from "firebase/auth";
 import {
   AlertTriangle,
@@ -40,6 +42,15 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!firebaseServices) return;
+    getRedirectResult(firebaseServices.auth).catch((err) => {
+      if (err instanceof Error && err.message) {
+        setAuthError(err.message);
+      }
+    });
+  }, [firebaseServices]);
+
   const handleGoogleLogin = async () => {
     if (!firebaseServices) return;
     setAuthError(null);
@@ -49,10 +60,49 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
       provider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(firebaseServices.auth, provider);
     } catch (err) {
+      const code = (err as { code?: string })?.code ?? "";
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          await signInWithRedirect(firebaseServices.auth, provider);
+          return;
+        } catch (redirErr) {
+          setAuthError(
+            redirErr instanceof Error
+              ? redirErr.message
+              : "No se pudo completar el acceso con Google."
+          );
+          return;
+        }
+      }
       setAuthError(
-        err instanceof Error ? err.message : "No se pudo completar el acceso con Google."
+        code === "auth/popup-closed-by-user"
+          ? "La ventana de Google se cerró antes de completar el inicio de sesión. Vuelve a intentarlo o usa el acceso por redirección."
+          : err instanceof Error
+            ? err.message
+            : "No se pudo completar el acceso con Google."
       );
     } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleRedirectLogin = async () => {
+    if (!firebaseServices) return;
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithRedirect(firebaseServices.auth, provider);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : "No se pudo redirigir al inicio de sesión de Google."
+      );
       setSubmitting(false);
     }
   };
@@ -180,6 +230,15 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
             >
               <LogIn size={17} />
               Iniciar sesión con Google (Administrador)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              style={{ width: "100%", padding: "10px 14px", fontSize: 12.5 }}
+              onClick={handleGoogleRedirectLogin}
+              disabled={submitting}
+            >
+              Acceder con Google sin ventana emergente (recomendado en móvil)
             </button>
 
             <div
