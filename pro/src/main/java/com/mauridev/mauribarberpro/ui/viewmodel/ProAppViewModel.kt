@@ -35,6 +35,7 @@ import com.mauridev.mauribarberpro.data.repository.ProRealtimeLocationRepo
 import com.mauridev.mauribarberpro.data.repository.ProRepository
 import com.mauridev.mauribarberpro.domain.ProDomainLogic
 import com.mauridev.mauribarberpro.service.ProLocationTrackingService
+import com.mauridev.mauribarberpro.service.ProLocationHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +66,8 @@ data class ProUiState(
     val notifications: List<NotificationRecord> = emptyList(),
     val supportTickets: List<SupportTicketRecord> = emptyList(),
     val telemetry: LocationTelemetryState = LocationTelemetryState(),
+    val previewLat: Double? = null,
+    val previewLng: Double? = null,
     val selectedTab: ProTab = ProTab.RADAR,
     val subScreen: ProSubScreen = ProSubScreen.None,
     val editingRegistration: Boolean = false,
@@ -555,6 +558,17 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
     // AVAILABILITY, GPS & BOOKING LIFECYCLE
     // =========================================================================
 
+    fun refreshPreviewLocation() {
+        viewModelScope.launch {
+            val loc = ProLocationHelper.fetchCurrentLocation(getApplication())
+            if (loc != null) {
+                _uiState.update {
+                    it.copy(previewLat = loc.latitude, previewLng = loc.longitude)
+                }
+            }
+        }
+    }
+
     fun toggleAvailability(enable: Boolean) {
         val barber = _uiState.value.barberProfile ?: return
         val uid = _uiState.value.currentUser?.uid ?: return
@@ -573,6 +587,23 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (e: Exception) {
                     Log.w(TAG, "ID token refresh before availability failed: ${e.message}")
                 }
+                val freshLoc = if (tele.lat == null || tele.lng == null) {
+                    ProLocationHelper.fetchCurrentLocation(getApplication())
+                } else {
+                    null
+                }
+                if (freshLoc != null) {
+                    _uiState.update {
+                        it.copy(previewLat = freshLoc.latitude, previewLng = freshLoc.longitude)
+                    }
+                }
+                val resolvedLat = tele.lat ?: freshLoc?.latitude ?: _uiState.value.previewLat ?: barber.baseLat
+                val resolvedLng = tele.lng ?: freshLoc?.longitude ?: _uiState.value.previewLng ?: barber.baseLng
+                if (resolvedLat == null || resolvedLng == null) {
+                    showMessage("No se pudo obtener tu señal GPS. Activa la ubicación del teléfono e inténtalo de nuevo.")
+                    _uiState.update { it.copy(isTogglingAvailability = false) }
+                    return@launch
+                }
                 // Ensure temporary pause is cleared when going available
                 if (barber.availabilityPaused) {
                     repository.updateBarberProfileFields(uid, mapOf("availabilityPaused" to false))
@@ -580,11 +611,13 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
                 backendClient.updateBarberAvailability(
                     online = true,
                     available = true,
-                    lat = tele.lat ?: barber.baseLat,
-                    lng = tele.lng ?: barber.baseLng,
+                    lat = resolvedLat,
+                    lng = resolvedLng,
                     maxRadiusKm = barber.maxRadiusKm,
-                    accuracyMeters = tele.accuracyMeters.takeIf { it > 0f },
+                    accuracyMeters = tele.accuracyMeters.takeIf { it > 0f }
+                        ?: freshLoc?.accuracy?.takeIf { it > 0f },
                     heading = tele.heading.takeIf { it > 0f }
+                        ?: freshLoc?.bearing?.takeIf { it > 0f }
                 ).onSuccess {
                     ProLocationTrackingService.startOrUpdate(
                         context = getApplication(),

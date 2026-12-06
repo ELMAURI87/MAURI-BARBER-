@@ -1,6 +1,9 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -95,13 +98,37 @@ fun MauriBarberMapView(
     zoomLevel: Float = 13.5f,
     showOfflineBadge: Boolean = true
 ) {
+    val context = LocalContext.current
     val isRobolectric = remember { Build.FINGERPRINT.equals("robolectric", ignoreCase = true) }
-    val hasRealKey = remember { !isRobolectric && MauriBarberApplication.isRealMapsApiKey() }
+    val hasLocationPermission = remember(context, centerLat, centerLng) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+    val hasRealKey = remember(context) {
+        if (isRobolectric) return@remember false
+        val manifestKey = runCatching {
+            val ai = context.packageManager.getApplicationInfo(
+                context.packageName,
+                PackageManager.GET_META_DATA
+            )
+            ai.metaData?.getString("com.google.android.geo.API_KEY").orEmpty()
+        }.getOrDefault("")
+        val manifestValid = manifestKey.isNotBlank() &&
+            !manifestKey.contains("MY_GOOGLE_MAPS_API_KEY") &&
+            !manifestKey.startsWith("MY_") &&
+            manifestKey.length > 20
+        manifestValid || MauriBarberApplication.isRealMapsApiKey()
+    }
     val safeLat = if (centerLat in -85.0..85.0 && centerLat != 0.0) centerLat else MauriBarberDomainLogic.DEFAULT_SPAIN_LAT
     val safeLng = if (centerLng in -180.0..180.0 && centerLng != 0.0) centerLng else MauriBarberDomainLogic.DEFAULT_SPAIN_LNG
 
     if (hasRealKey) {
-        val context = LocalContext.current
         val mapStyle = remember(context) {
             try {
                 MapStyleOptions.loadRawResourceStyle(context, R.raw.map_style_dark_luxury)
@@ -129,7 +156,7 @@ fun MauriBarberMapView(
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
                 mapStyleOptions = mapStyle,
-                isMyLocationEnabled = false
+                isMyLocationEnabled = hasLocationPermission
             ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,

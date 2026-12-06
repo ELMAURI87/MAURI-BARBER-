@@ -89,6 +89,8 @@ import kotlinx.coroutines.delay
 fun ProHomeRadarScreen(
     barberProfile: BarberProfile,
     telemetry: LocationTelemetryState,
+    previewLat: Double? = null,
+    previewLng: Double? = null,
     earningsSummary: ProEarningsSummary,
     incomingOffer: BookingRecord?,
     activeBooking: BookingRecord?,
@@ -101,7 +103,8 @@ fun ProHomeRadarScreen(
     onRejectOffer: (String) -> Unit,
     onExpireOffer: (String) -> Unit,
     onOpenActiveJob: () -> Unit,
-    onOpenRadiusSettings: () -> Unit
+    onOpenRadiusSettings: () -> Unit,
+    onRefreshMyLocation: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showLocationRationale by remember { mutableStateOf(false) }
@@ -113,6 +116,19 @@ fun ProHomeRadarScreen(
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
     }
+    val hasAnyLocation = {
+        hasFineLocation() || ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    LaunchedEffect(Unit) {
+        if (hasAnyLocation()) {
+            onRefreshMyLocation()
+        }
+    }
+
     val hasBackgroundLocation = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ContextCompat.checkSelfPermission(
@@ -134,6 +150,7 @@ fun ProHomeRadarScreen(
         val fineGranted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (fineGranted) {
+            onRefreshMyLocation()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasBackgroundLocation()) {
                 showBgLocationRationale = true
             } else {
@@ -143,12 +160,14 @@ fun ProHomeRadarScreen(
     }
 
     val isAvailableNow = barberProfile.online && barberProfile.available && !barberProfile.availabilityPaused
+    val effectiveBarberLat = telemetry.lat ?: previewLat ?: barberProfile.baseLat
+    val effectiveBarberLng = telemetry.lng ?: previewLng ?: barberProfile.baseLng
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 1. Fullscreen dark-luxury map
         ProMapView(
-            barberLat = telemetry.lat ?: barberProfile.baseLat,
-            barberLng = telemetry.lng ?: barberProfile.baseLng,
+            barberLat = effectiveBarberLat,
+            barberLng = effectiveBarberLng,
             isAvailable = isAvailableNow,
             radiusKm = barberProfile.maxRadiusKm,
             destinationLat = incomingOffer?.approximateLat ?: activeBooking?.approximateLat,
@@ -203,6 +222,13 @@ fun ProHomeRadarScreen(
                 }
 
                 Surface(
+                    onClick = {
+                        if (hasAnyLocation()) {
+                            onRefreshMyLocation()
+                        } else {
+                            showLocationRationale = true
+                        }
+                    },
                     color = ProSurfaceDark.copy(alpha = 0.94f),
                     shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, hbColor.copy(alpha = 0.5f)),
@@ -268,8 +294,8 @@ fun ProHomeRadarScreen(
         if (incomingOffer != null) {
             IncomingOfferOverlayCard(
                 offer = incomingOffer,
-                barberLat = telemetry.lat ?: barberProfile.baseLat,
-                barberLng = telemetry.lng ?: barberProfile.baseLng,
+                barberLat = effectiveBarberLat,
+                barberLng = effectiveBarberLng,
                 defaultTimeoutSec = settings.offerTimeoutSeconds,
                 isSubmitting = isRespondingOffer,
                 onAccept = { onAcceptOffer(incomingOffer.id) },

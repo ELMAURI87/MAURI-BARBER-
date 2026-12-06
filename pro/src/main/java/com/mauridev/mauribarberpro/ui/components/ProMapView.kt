@@ -1,7 +1,9 @@
 package com.mauridev.mauribarberpro.ui.components
 
+import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +74,16 @@ fun ProMapView(
 ) {
     val context = LocalContext.current
     val isRobolectric = remember { Build.FINGERPRINT.equals("robolectric", ignoreCase = true) }
+    val hasLocationPermission = remember(context, barberLat, barberLng, isAvailable) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+    }
     val hasValidMapsKey = remember(context) {
         if (isRobolectric) return@remember false
         runCatching {
@@ -115,7 +127,7 @@ fun ProMapView(
             cameraPositionState = cameraState,
             properties = MapProperties(
                 mapStyleOptions = mapStyle,
-                isMyLocationEnabled = false
+                isMyLocationEnabled = hasLocationPermission
             ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,

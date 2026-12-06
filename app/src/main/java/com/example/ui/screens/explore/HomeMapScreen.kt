@@ -217,6 +217,12 @@ fun HomeMapScreen(
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (LocationHelper.hasLocationPermission(context) && uiState.effectiveLat == null) {
+            fetchGps()
+        }
+    }
+
     val activeFilterCount = remember(uiState.local.filter) {
         var c = 0
         if (uiState.local.filter.selectedServiceId != null) c++

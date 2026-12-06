@@ -346,6 +346,8 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
                         ProTab.RADAR -> ProHomeRadarScreen(
                             barberProfile = barber,
                             telemetry = state.telemetry,
+                            previewLat = state.previewLat,
+                            previewLng = state.previewLng,
                             earningsSummary = state.earningsSummary,
                             incomingOffer = state.topIncomingOffer,
                             activeBooking = state.activeBooking,
@@ -360,7 +362,8 @@ private fun ProAppRoot(viewModel: ProAppViewModel) {
                             onOpenActiveJob = {
                                 state.activeBooking?.let { viewModel.openActiveJob(it.id) }
                             },
-                            onOpenRadiusSettings = { viewModel.selectTab(ProTab.PROFILE) }
+                            onOpenRadiusSettings = { viewModel.selectTab(ProTab.PROFILE) },
+                            onRefreshMyLocation = viewModel::refreshPreviewLocation
                         )
 
                         ProTab.AGENDA -> ProAgendaScreen(

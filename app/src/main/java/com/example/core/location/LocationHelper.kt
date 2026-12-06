@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
@@ -48,18 +49,29 @@ object LocationHelper {
     suspend fun fetchCurrentLocation(context: Context): Pair<Double, Double>? {
         if (!hasLocationPermission(context)) return null
         val client = LocationServices.getFusedLocationProviderClient(context)
-        val cts = CancellationTokenSource()
+        val high = try {
+            val cts = CancellationTokenSource()
+            withTimeoutOrNull(8_000L) {
+                client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+            }.also { if (it == null) cts.cancel() }
+        } catch (_: Exception) {
+            null
+        }
+        if (high != null) return high.latitude to high.longitude
+
+        val balanced = try {
+            val cts = CancellationTokenSource()
+            withTimeoutOrNull(5_000L) {
+                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token).await()
+            }.also { if (it == null) cts.cancel() }
+        } catch (_: Exception) {
+            null
+        }
+        if (balanced != null) return balanced.latitude to balanced.longitude
+
         return try {
-            val current = client.getCurrentLocation(
-                Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-                cts.token
-            ).await()
-            if (current != null) {
-                current.latitude to current.longitude
-            } else {
-                val last = client.lastLocation.await()
-                if (last != null) last.latitude to last.longitude else null
-            }
+            val last = withTimeoutOrNull(3_000L) { client.lastLocation.await() }
+            if (last != null) last.latitude to last.longitude else null
         } catch (_: Exception) {
             null
         }
