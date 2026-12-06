@@ -55,12 +55,14 @@ jobs:
           test -n "$GOOGLE_SERVICES_JSON_B64" && test -n "$KEYSTORE_B64" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD"
           printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > app/google-services.json
           printf '%s' "$KEYSTORE_B64" | base64 --decode > release-upload.jks
-          printf 'MAPS_API_KEY=%s\n' "$MAPS_API_KEY" > app/.env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$MAPS_API_KEY" > .env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$MAPS_API_KEY" > app/.env
       - name: Ejecutar tests y generar APK Cliente
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release-upload.jks
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.CLIENT_MAPS_API_KEY }}
         run: |
           ./gradlew :app:testDebugUnitTest :app:assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" --no-daemon --stacktrace
           mkdir -p release/client
@@ -97,12 +99,14 @@ jobs:
           test -n "$GOOGLE_SERVICES_JSON_B64" && test -n "$KEYSTORE_B64"
           printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 --decode > pro/google-services.json
           printf '%s' "$KEYSTORE_B64" | base64 --decode > release-upload.jks
-          printf 'MAPS_API_KEY=%s\n' "$MAPS_API_KEY" > pro/.env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$MAPS_API_KEY" > .env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$MAPS_API_KEY" > pro/.env
       - name: Ejecutar tests y generar APK PRO
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release-upload.jks
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.PRO_MAPS_API_KEY }}
         run: |
           ./gradlew :pro:testDebugUnitTest :pro:assembleRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" --no-daemon --stacktrace
           mkdir -p release/pro

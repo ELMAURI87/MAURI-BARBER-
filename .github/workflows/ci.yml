@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main, 'feature/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -42,8 +43,8 @@ jobs:
       - name: Inyectar Google Maps API Key Cliente desde Secret
         if: ${{ env.CLIENT_MAPS_API_KEY != '' }}
         run: |
-          printf 'MAPS_API_KEY=%s\n' "$CLIENT_MAPS_API_KEY" > .env
-          printf 'MAPS_API_KEY=%s\n' "$CLIENT_MAPS_API_KEY" > app/.env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$CLIENT_MAPS_API_KEY" > .env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$CLIENT_MAPS_API_KEY" > app/.env
       - name: Tests y compilación Cliente
         env:
           MAPS_API_KEY: ${{ env.CLIENT_MAPS_API_KEY }}
@@ -87,7 +88,9 @@ jobs:
         run: printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > pro/google-services.json
       - name: Inyectar Google Maps API Key PRO desde Secret
         if: ${{ env.PRO_MAPS_API_KEY != '' }}
-        run: printf 'MAPS_API_KEY=%s\n' "$PRO_MAPS_API_KEY" > pro/.env
+        run: |
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$PRO_MAPS_API_KEY" > .env
+          printf 'MAPS_API_KEY=%s\nFIREBASE_RTDB_URL=https://gen-lang-client-0081282146-default-rtdb.europe-west1.firebasedatabase.app\n' "$PRO_MAPS_API_KEY" > pro/.env
       - name: Tests y compilación PRO
         env:
           MAPS_API_KEY: ${{ env.PRO_MAPS_API_KEY }}
