@@ -169,7 +169,15 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
         }
         userScopedJobs += viewModelScope.launch {
             repository.observeBarberProfile(uid).collectLatest { barber ->
+                val previousStatus = _uiState.value.barberProfile?.approvalStatus
                 _uiState.update { it.copy(barberProfile = barber, barberProfileLoaded = true) }
+                if (barber?.approvalStatus == "APPROVED" && previousStatus != "APPROVED") {
+                    try {
+                        user.getIdToken(true).await()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "ID token refresh after approval failed: ${e.message}")
+                    }
+                }
                 syncForegroundTrackingWithState(barber, _uiState.value.activeBooking)
             }
         }
@@ -560,6 +568,11 @@ class ProAppViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(isTogglingAvailability = true) }
             val tele = _uiState.value.telemetry
             if (enable) {
+                try {
+                    _uiState.value.currentUser?.getIdToken(true)?.await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "ID token refresh before availability failed: ${e.message}")
+                }
                 // Ensure temporary pause is cleared when going available
                 if (barber.availabilityPaused) {
                     repository.updateBarberProfileFields(uid, mapOf("availabilityPaused" to false))

@@ -1,6 +1,6 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { CallableRequest, HttpsError } from "firebase-functions/v2/https";
-import { db, messaging } from "../config/firebase";
+import { auth, db, messaging } from "../config/firebase";
 import {
   DEFAULT_PLATFORM_SETTINGS,
   NotificationType,
@@ -57,6 +57,31 @@ export async function requireAuth(
   if (role === "BARBER" && !barberApproved) {
     const barberDoc = await db.collection("barbers").doc(uid).get();
     barberApproved = barberDoc.exists && barberDoc.data()?.approvalStatus === "APPROVED";
+  }
+
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    // Re-check authoritative server-side custom claims in case the client JWT is stale
+    // right after an administrator approved the barber or updated their role.
+    try {
+      const freshAuthUser = await auth.getUser(uid);
+      const freshRole = freshAuthUser.customClaims?.role as UserRole | undefined;
+      if (freshRole && allowedRoles.includes(freshRole)) {
+        role = freshRole;
+        if (freshAuthUser.customClaims?.barberApproved === true) {
+          barberApproved = true;
+        }
+      }
+    } catch {
+      // Ignore Auth lookup errors and fall through to Firestore verification / denial
+    }
+
+    if (!allowedRoles.includes(role) && allowedRoles.includes("BARBER")) {
+      const barberDoc = await db.collection("barbers").doc(uid).get();
+      if (barberDoc.exists && barberDoc.data()?.approvalStatus === "APPROVED") {
+        role = "BARBER";
+        barberApproved = true;
+      }
+    }
   }
 
   if (allowedRoles && !allowedRoles.includes(role)) {

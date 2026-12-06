@@ -134,6 +134,15 @@ export const approveBarber = onCall(
 
     await Promise.all([
       barberRef.update(updateFields),
+      approved
+        ? db.collection("users").doc(barberId).set(
+            {
+              role: "BARBER",
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          )
+        : Promise.resolve(),
       !approved ? rtdb.ref(`barberLocations/${barberId}`).remove() : Promise.resolve(),
       sendUserNotification({
         userId: barberId,
