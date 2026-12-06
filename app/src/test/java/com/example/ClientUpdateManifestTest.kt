@@ -4,8 +4,13 @@ import com.example.core.update.ClientUpdateManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.junit.Test
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ClientUpdateManifestTest {
     private val validJson = """
         {"packageName":"com.mauridev.mauribarber.cliente","versionCode":2,"versionName":"1.1","releaseNotes":"Correcciones","apkUrl":"https://github.com/ELMAURI87/MAURI-BARBER-/releases/download/v1.1/MAURI-BARBER-CLIENTE.apk","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
