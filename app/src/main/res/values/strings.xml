@@ -29,8 +29,6 @@
     <string name="auth_resend_countdown">Reenviar en %1$ds</string>
     <string name="auth_change_phone">Cambiar número</string>
     <string name="auth_or_divider">o bien</string>
-    <string name="action_sign_in_google">Continuar con Google</string>
-    <string name="auth_google_hint">Acceso alternativo mientras activas SMS en Firebase Console</string>
 
     <!-- Profile Onboarding -->
     <string name="onboarding_profile_title">Completa tu perfil</string>

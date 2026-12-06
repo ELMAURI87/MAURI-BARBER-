@@ -101,6 +101,7 @@ export interface NearbyBarberQuery {
   scheduledAtMs: number;
   estimatedDurationMinutes: number;
   shopId?: string | null;
+  preferredBarberId?: string | null;
   excludedBarberIds?: string[];
   maxResults?: number;
 }

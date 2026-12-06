@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -183,7 +182,6 @@ private fun MauriBarberRootApp(
     val scope = rememberCoroutineScope()
     val prefsStore = remember(context) { ClientPreferencesStore(context) }
     val persistedPrefs by prefsStore.preferencesFlow.collectAsStateWithLifecycle(initialValue = PersistedClientPrefs())
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val authUser by remember { Firebase.auth.authStateFlow() }
         .collectAsState(initial = Firebase.auth.currentUser)
@@ -220,7 +218,7 @@ private fun MauriBarberRootApp(
                 pendingBookingDeepLink = pendingBookingDeepLink,
                 onConsumeDeepLink = onConsumeDeepLink,
                 onSignOut = {
-                    signOut(credentialManager = credentialManager, scope = scope)
+                    viewModel.signOut { signOut(scope = scope) }
                 }
             )
         }
@@ -552,11 +550,12 @@ private fun AuthenticatedClientShell(
                                             shopId = shopId
                                         )
                                     },
-                                    onSubmitBooking = { serviceIds, mode, shopId, paymentMethod, scheduledIso, areaLabel, exactAddress, floorDoor, postalCode, city, exactLat, exactLng, accessNotes, idempotencyKey ->
+                                    onSubmitBooking = { serviceIds, mode, shopId, preferredBarberId, paymentMethod, scheduledIso, areaLabel, exactAddress, floorDoor, postalCode, city, exactLat, exactLng, accessNotes, idempotencyKey ->
                                         viewModel.createBooking(
                                             serviceIds = serviceIds,
                                             serviceMode = mode,
                                             shopId = shopId,
+                                            preferredBarberId = preferredBarberId,
                                             paymentMethod = paymentMethod,
                                             scheduledAtIso = scheduledIso,
                                             publicAreaLabel = areaLabel,

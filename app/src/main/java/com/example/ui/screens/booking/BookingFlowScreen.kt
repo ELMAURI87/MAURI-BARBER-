@@ -111,6 +111,7 @@ fun BookingFlowScreen(
         serviceIds: List<String>,
         serviceMode: ServiceMode,
         shopId: String?,
+        preferredBarberId: String?,
         paymentMethod: PaymentMethod,
         scheduledAtIso: String,
         publicAreaLabel: String,
@@ -241,12 +242,14 @@ fun BookingFlowScreen(
         }
     }
 
+    val hasExplicitHomeLocation = mode == ServiceMode.SHOP || (uiState.local.pinLat != null && uiState.local.pinLng != null)
     val addressValid = if (mode == ServiceMode.SHOP) {
         selectedShop != null
     } else {
         exactAddress.trim().length >= 5 &&
             MauriBarberDomainLogic.isValidSpanishPostalCode(postalCode) &&
             city.trim().length >= 2 &&
+            hasExplicitHomeLocation &&
             MauriBarberDomainLogic.isWithinSpainBounds(pinLat, pinLng)
     }
 
@@ -731,6 +734,7 @@ fun BookingFlowScreen(
                                     selectedServices.map { it.id },
                                     ServiceMode.SHOP,
                                     selectedShop.id,
+                                    uiState.local.preselectedBarberId,
                                     paymentMethod,
                                     scheduledAtIso,
                                     "${selectedShop.name}, ${selectedShop.city}",
@@ -749,6 +753,7 @@ fun BookingFlowScreen(
                                     selectedServices.map { it.id },
                                     ServiceMode.HOME,
                                     null,
+                                    uiState.local.preselectedBarberId,
                                     paymentMethod,
                                     scheduledAtIso,
                                     area,

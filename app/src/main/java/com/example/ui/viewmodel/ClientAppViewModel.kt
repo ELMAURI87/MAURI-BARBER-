@@ -366,6 +366,18 @@ class ClientAppViewModel(
         }
     }
 
+    fun signOut(onComplete: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val token = FirebaseMessaging.getInstance().token.await()
+                repository.unregisterFcmToken(token)
+            } catch (_: Exception) {
+                // Logout must still proceed if FCM is unavailable.
+            }
+            onComplete()
+        }
+    }
+
     fun createProfile(
         displayName: String,
         phoneNumberE164: String?,
@@ -504,6 +516,7 @@ class ClientAppViewModel(
         serviceIds: List<String>,
         serviceMode: ServiceMode,
         shopId: String?,
+        preferredBarberId: String?,
         paymentMethod: PaymentMethod,
         scheduledAtIso: String,
         publicAreaLabel: String,
@@ -523,6 +536,7 @@ class ClientAppViewModel(
                 serviceIds = serviceIds,
                 serviceMode = serviceMode,
                 shopId = shopId,
+                preferredBarberId = preferredBarberId,
                 paymentMethod = paymentMethod,
                 scheduledAtIso = scheduledAtIso,
                 publicAreaLabel = publicAreaLabel,

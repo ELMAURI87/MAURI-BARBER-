@@ -48,6 +48,7 @@ const createBookingSchema = z.object({
   serviceIds: z.array(z.string().min(1).max(64)).min(1).max(10),
   serviceMode: z.enum(["HOME", "SHOP"]),
   shopId: z.string().min(1).max(128).nullable().optional(),
+  preferredBarberId: z.string().min(1).max(128).nullable().optional(),
   paymentMethod: z.enum(["CARD", "CASH"]),
   scheduledAtIso: z.string().datetime(),
   idempotencyKey: z.string().min(8).max(100),
@@ -270,6 +271,7 @@ export const createBooking = onCall(
       tx.set(bookingRef, {
         customerId: actor.uid,
         barberId: null,
+        preferredBarberId: input.preferredBarberId ?? null,
         shopId: input.shopId ?? null,
         serviceIds: input.serviceIds,
         serviceMode: input.serviceMode,

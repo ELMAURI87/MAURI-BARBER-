@@ -80,11 +80,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.core.domain.MauriBarberDomainLogic
-import com.example.core.firebase.attemptAutoSignIn
-import com.example.core.firebase.onGoogleSignInClicked
 import com.example.core.firebase.signInWithPhoneCredential
 import com.example.core.firebase.startPhoneNumberVerification
 import com.example.core.firebase.verifyOtpAndSignIn
@@ -118,14 +115,6 @@ fun PhoneAuthScreen(
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) {
-        try {
-            CredentialManager.create(context)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     var selectedDial by rememberSaveable { mutableStateOf(initialDialCode.ifBlank { "+34" }) }
     val selectedCountry = remember(selectedDial) {
         MauriBarberDomainLogic.SUPPORTED_DIAL_CODES.firstOrNull { it.dialCode == selectedDial }
@@ -137,21 +126,8 @@ fun PhoneAuthScreen(
     var resendToken by remember { mutableStateOf<PhoneAuthProvider.ForceResendingToken?>(null) }
     var resendSeconds by rememberSaveable { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(false) }
-    var isGoogleLoading by remember { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var showPrefixSheet by remember { mutableStateOf(false) }
-
-    LaunchedEffect(enableAutoSignIn) {
-        if (enableAutoSignIn && credentialManager != null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = onAuthenticated,
-                onUnauthenticated = {},
-                scope = scope
-            )
-        }
-    }
 
     LaunchedEffect(resendSeconds) {
         if (resendSeconds > 0) {
@@ -237,53 +213,6 @@ fun PhoneAuthScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 if (verificationId == null) {
-                    // Instant Google Sign-In (pre-provisioned with verified SHA-1 in Firebase)
-                    GoldPrimaryButton(
-                        text = if (isGoogleLoading) "Conectando con Google…" else stringResource(R.string.action_sign_in_google),
-                        enabled = !isLoading && !isGoogleLoading && credentialManager != null,
-                        loading = isGoogleLoading,
-                        testTag = "google_sign_in_primary_button",
-                        onClick = {
-                            val cm = credentialManager ?: return@GoldPrimaryButton
-                            isGoogleLoading = true
-                            errorMessage = null
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = cm,
-                                onAuthSuccess = {
-                                    isGoogleLoading = false
-                                    onAuthenticated()
-                                },
-                                onAuthError = { msg ->
-                                    isGoogleLoading = false
-                                    errorMessage = msg
-                                },
-                                onAuthCancelled = {
-                                    isGoogleLoading = false
-                                },
-                                scope = scope
-                            )
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = HairlineSlate)
-                        Text(
-                            text = "O VERIFICA POR SMS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = HairlineSlate)
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     // Phone Entry Step (+34 default, international selector)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -365,7 +294,7 @@ fun PhoneAuthScreen(
                     GoldPrimaryButton(
                         text = stringResource(R.string.auth_send_sms),
                         icon = Icons.Filled.Sms,
-                        enabled = phoneValid && !isGoogleLoading,
+                        enabled = phoneValid,
                         loading = isLoading,
                         testTag = "send_sms_button",
                         onClick = {
@@ -527,100 +456,16 @@ fun PhoneAuthScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
-                            if (credentialManager != null &&
-                                (errorMessage!!.contains("17006") ||
-                                    errorMessage!!.contains("reCAPTCHA", ignoreCase = true) ||
-                                    errorMessage!!.contains("Google", ignoreCase = true))
-                            ) {
-                                GoldPrimaryButton(
-                                    text = "Entrar ahora con Google",
-                                    enabled = !isLoading && !isGoogleLoading,
-                                    loading = isGoogleLoading,
-                                    testTag = "error_google_fallback_button",
-                                    onClick = {
-                                        isGoogleLoading = true
-                                        errorMessage = null
-                                        onGoogleSignInClicked(
-                                            context = context,
-                                            credentialManager = credentialManager,
-                                            onAuthSuccess = {
-                                                isGoogleLoading = false
-                                                onAuthenticated()
-                                            },
-                                            onAuthError = { msg ->
-                                                isGoogleLoading = false
-                                                errorMessage = msg
-                                            },
-                                            onAuthCancelled = {
-                                                isGoogleLoading = false
-                                            },
-                                            scope = scope
-                                        )
-                                    }
-                                )
-                            }
+
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    HorizontalDivider(modifier = Modifier.weight(1f), color = HairlineSlate)
-                    Text(
-                        text = stringResource(R.string.auth_or_divider),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(modifier = Modifier.weight(1f), color = HairlineSlate)
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        val cm = credentialManager ?: return@OutlinedButton
-                        isGoogleLoading = true
-                        errorMessage = null
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = cm,
-                            onAuthSuccess = {
-                                isGoogleLoading = false
-                                onAuthenticated()
-                            },
-                            onAuthError = { msg ->
-                                isGoogleLoading = false
-                                errorMessage = msg
-                            },
-                            onAuthCancelled = {
-                                isGoogleLoading = false
-                            },
-                            scope = scope
-                        )
-                    },
-                    enabled = !isLoading && !isGoogleLoading && credentialManager != null,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, HairlineSlate),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("google_sign_in_button")
-                ) {
-                    Text(
-                        text = if (isGoogleLoading) "Conectando…" else stringResource(R.string.action_sign_in_google),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.auth_google_hint),
+                    text = "Inicio de sesión seguro exclusivamente mediante SMS.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

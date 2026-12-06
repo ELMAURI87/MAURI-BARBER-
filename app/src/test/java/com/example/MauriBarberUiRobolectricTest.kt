@@ -57,7 +57,7 @@ class MauriBarberUiRobolectricTest {
 
         composeRule.onNodeWithText("+34").assertIsDisplayed()
         composeRule.onNodeWithTag("send_sms_button").assertIsNotEnabled()
-        composeRule.onNodeWithTag("google_sign_in_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("google_sign_in_button").assertDoesNotExist()
 
         // Invalid short Spanish phone keeps CTA disabled
         composeRule.onNodeWithTag("phone_number_input").performTextInput("6123")

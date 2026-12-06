@@ -140,8 +140,12 @@ export async function searchNearbyEligibleBarbers(
     (entry): entry is NonNullable<typeof entry> => entry !== null
   );
 
+  const eligibleCandidates = query.preferredBarberId
+    ? validCandidates.filter(({ location }) => location.barberId === query.preferredBarberId)
+    : validCandidates;
+
   const preRanked = filterAndRankBarbers(
-    validCandidates,
+    eligibleCandidates,
     query,
     Date.now(),
     settings.staleLocationMaxAgeSeconds

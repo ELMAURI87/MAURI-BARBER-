@@ -175,6 +175,22 @@ class MauriBarberRepository(
         }
     }
 
+    suspend fun unregisterFcmToken(token: String): Result<Unit> {
+        if (token.isBlank()) return Result.success(Unit)
+        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        return try {
+            db.collection("users").document(uid).update(
+                "fcmTokens", FieldValue.arrayRemove(token),
+                "updatedAt", FieldValue.serverTimestamp()
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     // --- SERVICES, BARBERS & SHOPS ---
 
     fun observeActiveServices(): Flow<List<BarberService>> = flow {

@@ -251,6 +251,13 @@ export const deleteUserAccount = onCall(
     }
     await batch.commit();
 
+    // Parent document deletion does not remove Firestore subcollections. Purge
+    // customer-owned favorites and saved addresses explicitly.
+    await Promise.all([
+      db.recursiveDelete(db.collection("users").doc(targetUid).collection("favorites")),
+      db.recursiveDelete(db.collection("users").doc(targetUid).collection("saved_addresses")),
+    ]);
+
     // 4. Write immutable GDPR audit log before deleting Firebase Auth account
     await writeAuditLog({
       actorId: actor.uid,
