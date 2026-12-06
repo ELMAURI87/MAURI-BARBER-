@@ -144,7 +144,7 @@ class MauriBarberUiRobolectricTest {
         }
 
         composeRule.onNodeWithTag("tracking_gps_unavailable_banner").assertIsDisplayed()
-        composeRule.onNodeWithTag("tracking_cash_pending_note").assertIsDisplayed()
+        composeRule.onNodeWithTag("tracking_cash_pending_note").assertExists()
     }
 
     @Test

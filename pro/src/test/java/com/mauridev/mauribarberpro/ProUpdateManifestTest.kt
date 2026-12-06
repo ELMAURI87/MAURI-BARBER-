@@ -4,7 +4,12 @@ import com.mauridev.mauribarberpro.update.ProUpdateManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ProUpdateManifestTest {
     private val validJson = """
         {"packageName":"com.mauridev.mauribarberpro","versionCode":3,"versionName":"1.2.0","releaseNotes":"Mejoras","apkUrl":"https://github.com/ELMAURI87/MAURI-BARBER-/releases/download/v1.2/MAURI-BARBER-PRO.apk","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
