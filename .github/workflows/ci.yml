@@ -27,6 +27,12 @@ jobs:
         run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Tests y compilación Cliente
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+      - name: Publicar APK debug Cliente
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAURI-BARBER-CLIENTE-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
 
   pro:
     name: PRO — tests y debug APK
@@ -46,6 +52,12 @@ jobs:
         run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Tests y compilación PRO
         run: ./gradlew :pro:testDebugUnitTest :pro:assembleDebug --no-daemon --stacktrace
+      - name: Publicar APK debug PRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: MAURI-BARBER-PRO-debug
+          path: pro/build/outputs/apk/debug/*.apk
+          retention-days: 7
 
   admin:
     name: ADMIN — tests y build
