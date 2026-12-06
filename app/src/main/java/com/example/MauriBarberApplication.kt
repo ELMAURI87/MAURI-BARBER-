@@ -17,16 +17,16 @@ class MauriBarberApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        initFirebaseAndAppCheck()
-        initFirestoreOfflinePersistence()
+        if (FirebaseRuntime.initialize(this)) {
+            initFirebaseAndAppCheck()
+            initFirestoreOfflinePersistence()
+        }
         createNotificationChannels()
     }
 
     private fun initFirebaseAndAppCheck() {
         try {
-            if (FirebaseApp.getApps(this).isEmpty()) {
-                FirebaseApp.initializeApp(this)
-            }
+            if (FirebaseApp.getApps(this).isEmpty()) FirebaseApp.initializeApp(this)
             val appCheck = FirebaseAppCheck.getInstance()
             if (BuildConfig.DEBUG) {
                 appCheck.installAppCheckProviderFactory(

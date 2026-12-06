@@ -158,10 +158,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             MauriBarberTheme {
                 Box {
-                    MauriBarberRootApp(
-                        pendingBookingDeepLink = deepLinkBookingId.value,
-                        onConsumeDeepLink = { deepLinkBookingId.value = null }
-                    )
+                    if (FirebaseRuntime.isConfigured) {
+                        MauriBarberRootApp(
+                            pendingBookingDeepLink = deepLinkBookingId.value,
+                            onConsumeDeepLink = { deepLinkBookingId.value = null }
+                        )
+                    } else {
+                        FirebaseConfigurationRequiredScreen()
+                    }
                     ClientUpdatePrompt()
                 }
             }
@@ -173,6 +177,29 @@ class MainActivity : ComponentActivity() {
         val bookingId = intent.getStringExtra(MauriBarberMessagingService.EXTRA_BOOKING_ID)
         if (!bookingId.isNullOrBlank()) {
             deepLinkBookingId.value = bookingId
+        }
+    }
+}
+
+@Composable
+private fun FirebaseConfigurationRequiredScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(ObsidianVoid).padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            MauriBrandBadge()
+            Text("Configuración pendiente", color = ChampagneGold, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "Esta APK no contiene la configuración Android de Firebase del proyecto MAURI BARBER. " +
+                    "Descarga una build generada por CI después de añadir el google-services.json correspondiente; " +
+                    "no se han cargado datos ficticios.",
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
     }
 }

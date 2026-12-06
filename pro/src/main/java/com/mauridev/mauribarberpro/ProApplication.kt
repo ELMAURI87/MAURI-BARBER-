@@ -17,8 +17,10 @@ class ProApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        initializeFirebaseAndAppCheck()
-        configureSharedFirestore()
+        if (FirebaseRuntime.initialize(this)) {
+            initializeFirebaseAndAppCheck()
+            configureSharedFirestore()
+        }
         createNotificationChannels()
     }
 

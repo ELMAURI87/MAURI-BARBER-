@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,17 +64,25 @@ import com.mauridev.mauribarberpro.update.ProUpdatePrompt
 
 class ProMainActivity : ComponentActivity() {
 
-    private val viewModel: ProAppViewModel by viewModels()
+    private var viewModel: ProAppViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (FirebaseRuntime.isConfigured) {
+            viewModel = ViewModelProvider(this)[ProAppViewModel::class.java]
+        }
         dispatchIntentDeepLink(intent)
 
         setContent {
             MauriBarberProTheme {
                 Box {
-                    ProAppRoot(viewModel = viewModel)
+                    val readyViewModel = viewModel
+                    if (readyViewModel != null) {
+                        ProAppRoot(viewModel = readyViewModel)
+                    } else {
+                        FirebaseConfigurationRequiredScreen()
+                    }
                     ProUpdatePrompt()
                 }
             }
@@ -91,13 +99,29 @@ class ProMainActivity : ComponentActivity() {
         val bookingId = intent?.getStringExtra(EXTRA_OPEN_BOOKING_ID)
         val type = intent?.getStringExtra(EXTRA_NOTIFICATION_TYPE)
         if (!bookingId.isNullOrBlank()) {
-            viewModel.handleIncomingDeepLink(bookingId, type)
+            viewModel?.handleIncomingDeepLink(bookingId, type)
         }
     }
 
     companion object {
         const val EXTRA_OPEN_BOOKING_ID = "extra_open_booking_id"
         const val EXTRA_NOTIFICATION_TYPE = "extra_notification_type"
+    }
+}
+
+@Composable
+private fun FirebaseConfigurationRequiredScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(ProObsidian).padding(28.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "Configuración pendiente\n\nEsta APK PRO no contiene el google-services.json de " +
+                "com.mauridev.mauribarberpro. Genera una nueva build desde CI con el secreto Firebase " +
+                "correspondiente. No se han usado datos ficticios.",
+            color = ProGold,
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
 
