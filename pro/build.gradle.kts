@@ -19,7 +19,8 @@ android {
     versionName = providers.gradleProperty("versionName").getOrElse("1.0.0")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    manifestPlaceholders["MAPS_API_KEY"] = "MY_GOOGLE_MAPS_API_KEY"
+    manifestPlaceholders["MAPS_API_KEY"] =
+      System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() } ?: "MY_GOOGLE_MAPS_API_KEY"
   }
 
   signingConfigs {
