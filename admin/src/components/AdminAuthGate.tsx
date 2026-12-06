@@ -49,7 +49,41 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
         setAuthError(err.message);
       }
     });
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (
+        params.get("autoGoogleRedirect") === "1" &&
+        window.location.hostname === `${SHARED_PROJECT_ID}.firebaseapp.com`
+      ) {
+        params.delete("autoGoogleRedirect");
+        const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+        window.history.replaceState({}, "", cleanUrl);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        signInWithRedirect(firebaseServices.auth, provider).catch((err) => {
+          if (err instanceof Error && err.message) {
+            setAuthError(err.message);
+          }
+        });
+      }
+    }
   }, [firebaseServices]);
+
+  const startSameOriginGoogleRedirect = async () => {
+    if (!firebaseServices) return;
+    if (
+      typeof window !== "undefined" &&
+      window.location.hostname === `${SHARED_PROJECT_ID}.web.app`
+    ) {
+      window.location.assign(
+        `https://${SHARED_PROJECT_ID}.firebaseapp.com/?autoGoogleRedirect=1`
+      );
+      return;
+    }
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await signInWithRedirect(firebaseServices.auth, provider);
+  };
 
   const handleGoogleLogin = async () => {
     if (!firebaseServices) return;
@@ -66,9 +100,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
         code === "auth/operation-not-supported-in-this-environment"
       ) {
         try {
-          const provider = new GoogleAuthProvider();
-          provider.setCustomParameters({ prompt: "select_account" });
-          await signInWithRedirect(firebaseServices.auth, provider);
+          await startSameOriginGoogleRedirect();
           return;
         } catch (redirErr) {
           setAuthError(
@@ -96,9 +128,7 @@ export const AdminAuthGate: React.FC<AdminAuthGateProps> = ({
     setAuthError(null);
     setSubmitting(true);
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      await signInWithRedirect(firebaseServices.auth, provider);
+      await startSameOriginGoogleRedirect();
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : "No se pudo redirigir al inicio de sesión de Google."
