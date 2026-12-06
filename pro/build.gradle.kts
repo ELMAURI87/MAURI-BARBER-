@@ -103,6 +103,7 @@ dependencies {
   implementation(libs.play.services.maps)
   implementation(libs.maps.compose)
   testImplementation(libs.junit)
+  testImplementation(libs.robolectric)
   testImplementation(libs.kotlinx.coroutines.test)
   debugImplementation(libs.androidx.compose.ui.tooling)
 }
