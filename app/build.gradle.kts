@@ -16,8 +16,8 @@ android {
     applicationId = "com.mauridev.mauribarber.cliente"
     minSdk = 24
     targetSdk = 36
-    versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(4)
-    versionName = providers.gradleProperty("versionName").getOrElse("1.0.4")
+    versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(5)
+    versionName = providers.gradleProperty("versionName").getOrElse("1.0.5")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     manifestPlaceholders["MAPS_API_KEY"] =

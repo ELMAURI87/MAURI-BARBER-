@@ -15,19 +15,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mauridev.mauribarberpro.R
 
-val ProObsidian = Color(0xFF090B10)
-val ProSurfaceDark = Color(0xFF121620)
-val ProSurfaceElevated = Color(0xFF1A202E)
-val ProOutlineSubtle = Color(0xFF283144)
-val ProGold = Color(0xFFD4AF37)
-val ProGoldContainer = Color(0xFF2E2610)
-val ProCopper = Color(0xFFC87D4B)
-val ProEmerald = Color(0xFF22C55E)
-val ProEmeraldDark = Color(0xFF0E2B19)
+// MAURI BARBER PRO — Azul eléctrico, Grafito, Blanco y Lima
+val ProObsidian = Color(0xFF111827)
+val ProSurfaceDark = Color(0xFF182235)
+val ProSurfaceElevated = Color(0xFF243149)
+val ProOutlineSubtle = Color(0xFF3A4C68)
+val ProGold = Color(0xFF2563EB)
+val ProGoldContainer = Color(0xFF153B91)
+val ProCopper = Color(0xFF4D8DFF)
+val ProEmerald = Color(0xFFB7F34A)
+val ProEmeraldDark = Color(0xFF334B16)
 val ProAmber = Color(0xFFF59E0B)
 val ProCrimson = Color(0xFFEF4444)
-val ProTextPrimary = Color(0xFFF8FAFC)
-val ProTextSecondary = Color(0xFF94A3B8)
+val ProTextPrimary = Color(0xFFFFFFFF)
+val ProTextSecondary = Color(0xFFB6C3D6)
 
 private val ProColorScheme = darkColorScheme(
     primary = ProGold,

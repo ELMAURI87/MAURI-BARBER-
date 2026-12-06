@@ -1,8 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_mauri_barber_foreground_1796499821201"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F05A47"
+        android:pathData="M23,39 L30,18 L44,29 L54,14 L64,29 L78,18 L85,39 Z" />
+    <path
+        android:fillColor="#FFF7EE"
+        android:pathData="M24,43 L84,43 L80,49 L28,49 Z" />
+    <path
+        android:strokeColor="#F05A47"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M29,78 L78,52 M29,52 L78,78" />
+    <path
+        android:fillColor="#FFF7EE"
+        android:pathData="M24,78 A8,8 0,1 1,40 78 A8,8 0,1 1,24 78 M68,78 A8,8 0,1 1,84 78 A8,8 0,1 1,68 78" />
+    <path
+        android:fillColor="#F05A47"
+        android:pathData="M51,64 A3,3 0,1 1,57 64 A3,3 0,1 1,51 64" />
+</vector>
