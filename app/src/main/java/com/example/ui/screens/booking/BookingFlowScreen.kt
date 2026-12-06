@@ -656,6 +656,8 @@ fun BookingFlowScreen(
                         Text(
                             text = if (uiState.local.searchingNearby) {
                                 "Consultando profesionales disponibles…"
+                            } else if (uiState.local.nearbySearchError != null) {
+                                "Error: ${uiState.local.nearbySearchError}"
                             } else {
                                 "Comprobar barberos cercanos (${uiState.local.routeMatches.size} encontrados)"
                             },

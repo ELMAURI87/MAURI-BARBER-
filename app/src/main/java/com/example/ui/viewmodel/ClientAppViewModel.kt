@@ -63,6 +63,7 @@ data class ClientLocalState(
     val pinAreaLabel: String = "",
     val busyAction: String? = null,
     val searchingNearby: Boolean = false,
+    val nearbySearchError: String? = null,
     val streamError: String? = null,
     val snackbarMessage: String? = null
 )
@@ -458,7 +459,9 @@ class ClientAppViewModel(
         shopId: String? = null
     ) {
         viewModelScope.launch {
-            localState.update { it.copy(searchingNearby = true) }
+            localState.update {
+                it.copy(searchingNearby = true, nearbySearchError = null, routeMatches = emptyMap())
+            }
             val result = backendClient.findNearbyBarbers(
                 lat = lat,
                 lng = lng,
@@ -469,14 +472,25 @@ class ClientAppViewModel(
             )
             localState.update { it.copy(searchingNearby = false) }
             result.onSuccess { matches ->
-                localState.update { it.copy(routeMatches = matches.associateBy { m -> m.barberId }) }
+                localState.update {
+                    it.copy(
+                        routeMatches = matches.associateBy { m -> m.barberId },
+                        nearbySearchError = null
+                    )
+                }
                 if (matches.isEmpty()) {
                     showMessage("No hay barberos disponibles en tu radio ahora mismo.")
                 } else {
                     showMessage("${matches.size} profesional(es) encontrado(s) con distancia calculada.")
                 }
             }.onFailure { err ->
-                showMessage(err.localizedMessage ?: "No se pudo consultar la búsqueda en servidor.")
+                val message = if (err.message.orEmpty().contains("Servicio no disponible", ignoreCase = true)) {
+                    "El catálogo de servicios no está disponible. Contacta con administración."
+                } else {
+                    err.localizedMessage ?: "No se pudo consultar la búsqueda en servidor."
+                }
+                localState.update { it.copy(routeMatches = emptyMap(), nearbySearchError = message) }
+                showMessage(message)
             }
         }
     }
