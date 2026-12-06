@@ -12,6 +12,8 @@ jobs:
   client:
     name: Cliente — tests y debug APK
     runs-on: ubuntu-latest
+    env:
+      FIREBASE_CLIENT_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,9 +28,9 @@ jobs:
       - name: Crear keystore debug reproducible
         run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Inyectar configuración Firebase Cliente desde Secret
-        if: ${{ secrets.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON != '' }}
+        if: ${{ env.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON != '' }}
         env:
-          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON }}
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ env.FIREBASE_CLIENT_GOOGLE_SERVICES_JSON }}
         run: printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > app/google-services.json
       - name: Tests y compilación Cliente
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
@@ -42,6 +44,8 @@ jobs:
   pro:
     name: PRO — tests y debug APK
     runs-on: ubuntu-latest
+    env:
+      FIREBASE_PRO_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_PRO_GOOGLE_SERVICES_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -56,9 +60,9 @@ jobs:
       - name: Crear keystore debug reproducible
         run: keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Inyectar configuración Firebase PRO desde Secret
-        if: ${{ secrets.FIREBASE_PRO_GOOGLE_SERVICES_JSON != '' }}
+        if: ${{ env.FIREBASE_PRO_GOOGLE_SERVICES_JSON != '' }}
         env:
-          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_PRO_GOOGLE_SERVICES_JSON }}
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ env.FIREBASE_PRO_GOOGLE_SERVICES_JSON }}
         run: printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > pro/google-services.json
       - name: Tests y compilación PRO
         run: ./gradlew :pro:testDebugUnitTest :pro:assembleDebug --no-daemon --stacktrace
