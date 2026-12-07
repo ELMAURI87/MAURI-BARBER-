@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MyApplication" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowSplashScreenBackground">#101B35</item>
+        <item name="android:windowSplashScreenBackground">#111F3D</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/mauri_barber_cli_brand</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#101B35</item>
-        <item name="android:windowBackground">#101B35</item>
-        <item name="android:statusBarColor">#101B35</item>
-        <item name="android:navigationBarColor">#101B35</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#111F3D</item>
+        <item name="android:windowBackground">#111F3D</item>
+        <item name="android:statusBarColor">#111F3D</item>
+        <item name="android:navigationBarColor">#111F3D</item>
     </style>
 </resources>

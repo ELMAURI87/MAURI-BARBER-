@@ -15,16 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mauridev.mauribarberpro.R
 
-// MAURI BARBER PRO — Azul eléctrico, Grafito, Blanco y Lima
+// MAURI BARBER PRO — tonos extraídos de la imagen PRO, con contraste AA
 val ProObsidian = Color(0xFF111827)
-val ProSurfaceDark = Color(0xFF182235)
-val ProSurfaceElevated = Color(0xFF243149)
-val ProOutlineSubtle = Color(0xFF3A4C68)
+val ProSurfaceDark = Color(0xFF18243A)
+val ProSurfaceElevated = Color(0xFF243654)
+val ProOutlineSubtle = Color(0xFF4A6590)
 val ProGold = Color(0xFF2563EB)
-val ProGoldContainer = Color(0xFF153B91)
-val ProCopper = Color(0xFF4D8DFF)
-val ProEmerald = Color(0xFFB7F34A)
-val ProEmeraldDark = Color(0xFF334B16)
+val ProGoldContainer = Color(0xFF1646A1)
+val ProCopper = Color(0xFF69A0FF)
+val ProEmerald = Color(0xFFB8F43E)
+val ProEmeraldDark = Color(0xFF3E5C16)
 val ProAmber = Color(0xFFF59E0B)
 val ProCrimson = Color(0xFFEF4444)
 val ProTextPrimary = Color(0xFFFFFFFF)
@@ -32,15 +32,15 @@ val ProTextSecondary = Color(0xFFB6C3D6)
 
 private val ProColorScheme = darkColorScheme(
     primary = ProGold,
-    onPrimary = ProObsidian,
+    onPrimary = Color.White,
     primaryContainer = ProGoldContainer,
     onPrimaryContainer = ProGold,
     secondary = ProCopper,
-    onSecondary = ProObsidian,
+    onSecondary = Color(0xFF102400),
     secondaryContainer = Color(0xFF2D1D14),
     onSecondaryContainer = Color(0xFFFFD8BD),
     tertiary = ProEmerald,
-    onTertiary = ProObsidian,
+    onTertiary = Color(0xFF102400),
     tertiaryContainer = ProEmeraldDark,
     onTertiaryContainer = Color(0xFF86EFAC),
     background = ProObsidian,
